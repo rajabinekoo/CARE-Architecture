@@ -1,0 +1,6 @@
+workload,directGas,diamondEip2535Gas,diamondCoreGas,careGas,careMinusDiamondEip2535,careVsDiamondEip2535Pct
+W0-compute,21621,26564,26667,34314,7750,29.1748
+W1-state-write,43656,48599,48702,56361,7762,15.9715
+W2-external-read,25221,30167,30258,37929,7762,25.7301
+W3-state-and-external-call,70619,75565,75668,83327,7762,10.2719
+W4-marketplace,66192,71141,71256,78840,7699,10.8221

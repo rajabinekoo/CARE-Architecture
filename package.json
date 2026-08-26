@@ -1,0 +1,21 @@
+{
+  "name": "care-academic-evaluation",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Q1-oriented reproducible empirical evaluation harness for CARE with EIP-2535 Diamond, routing-control, workload ladder, domain-growth, evolution-sensitivity, and concern-ablation experiments.",
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test nodejs",
+    "benchmark": "hardhat test nodejs",
+    "check": "hardhat build && tsc --noEmit",
+    "clean": "hardhat clean"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
+    "@types/node": "22.19.21",
+    "hardhat": "3.9.0",
+    "typescript": "6.0.3",
+    "viem": "2.52.2"
+  }
+}

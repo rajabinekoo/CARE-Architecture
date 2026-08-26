@@ -1,0 +1,465 @@
+{
+  "benchmarkVersion": "2.0.0",
+  "workloadLadder": [
+    {
+      "workload": "W0-compute",
+      "directGas": "21621",
+      "diamondEip2535Gas": "26564",
+      "diamondCoreGas": "26667",
+      "careGas": "34314",
+      "careMinusDiamondEip2535": "7750",
+      "careVsDiamondEip2535Pct": 29.1748,
+      "careVsDirectPct": 58.7068,
+      "diamondEip2535VsDirectPct": 22.862,
+      "diamondCoreVsDiamondEip2535Pct": 0.3877,
+      "careTrace": {
+        "SLOAD": 2,
+        "SSTORE": 0,
+        "CALL": 0,
+        "STATICCALL": 1,
+        "DELEGATECALL": 1
+      },
+      "diamondTrace": {
+        "SLOAD": 1,
+        "SSTORE": 0,
+        "CALL": 0,
+        "STATICCALL": 0,
+        "DELEGATECALL": 1
+      }
+    },
+    {
+      "workload": "W1-state-write",
+      "directGas": "43656",
+      "diamondEip2535Gas": "48599",
+      "diamondCoreGas": "48702",
+      "careGas": "56361",
+      "careMinusDiamondEip2535": "7762",
+      "careVsDiamondEip2535Pct": 15.9715,
+      "careVsDirectPct": 29.1025,
+      "diamondEip2535VsDirectPct": 11.3226,
+      "diamondCoreVsDiamondEip2535Pct": 0.2119,
+      "careTrace": {
+        "SLOAD": 2,
+        "SSTORE": 1,
+        "CALL": 0,
+        "STATICCALL": 1,
+        "DELEGATECALL": 1
+      },
+      "diamondTrace": {
+        "SLOAD": 1,
+        "SSTORE": 1,
+        "CALL": 0,
+        "STATICCALL": 0,
+        "DELEGATECALL": 1
+      }
+    },
+    {
+      "workload": "W2-external-read",
+      "directGas": "25221",
+      "diamondEip2535Gas": "30167",
+      "diamondCoreGas": "30258",
+      "careGas": "37929",
+      "careMinusDiamondEip2535": "7762",
+      "careVsDiamondEip2535Pct": 25.7301,
+      "careVsDirectPct": 50.3865,
+      "diamondEip2535VsDirectPct": 19.6106,
+      "diamondCoreVsDiamondEip2535Pct": 0.3016,
+      "careTrace": {
+        "SLOAD": 2,
+        "SSTORE": 0,
+        "CALL": 0,
+        "STATICCALL": 2,
+        "DELEGATECALL": 1
+      },
+      "diamondTrace": {
+        "SLOAD": 1,
+        "SSTORE": 0,
+        "CALL": 0,
+        "STATICCALL": 1,
+        "DELEGATECALL": 1
+      }
+    },
+    {
+      "workload": "W3-state-and-external-call",
+      "directGas": "70619",
+      "diamondEip2535Gas": "75565",
+      "diamondCoreGas": "75668",
+      "careGas": "83327",
+      "careMinusDiamondEip2535": "7762",
+      "careVsDiamondEip2535Pct": 10.2719,
+      "careVsDirectPct": 17.9951,
+      "diamondEip2535VsDirectPct": 7.0037,
+      "diamondCoreVsDiamondEip2535Pct": 0.1363,
+      "careTrace": {
+        "SLOAD": 4,
+        "SSTORE": 2,
+        "CALL": 1,
+        "STATICCALL": 1,
+        "DELEGATECALL": 1
+      },
+      "diamondTrace": {
+        "SLOAD": 3,
+        "SSTORE": 2,
+        "CALL": 1,
+        "STATICCALL": 0,
+        "DELEGATECALL": 1
+      }
+    },
+    {
+      "workload": "W4-marketplace",
+      "directGas": "66192",
+      "diamondEip2535Gas": "71141",
+      "diamondCoreGas": "71256",
+      "careGas": "78840",
+      "careMinusDiamondEip2535": "7699",
+      "careVsDiamondEip2535Pct": 10.8221,
+      "careVsDirectPct": 19.108,
+      "diamondEip2535VsDirectPct": 7.4767,
+      "diamondCoreVsDiamondEip2535Pct": 0.1616,
+      "careTrace": {
+        "SLOAD": 10,
+        "SSTORE": 5,
+        "CALL": 2,
+        "STATICCALL": 1,
+        "DELEGATECALL": 1
+      },
+      "diamondTrace": {
+        "SLOAD": 9,
+        "SSTORE": 5,
+        "CALL": 2,
+        "STATICCALL": 0,
+        "DELEGATECALL": 1
+      }
+    }
+  ],
+  "workloadPattern": {
+    "absoluteCareMinusDiamondEip2535Gas": {
+      "min": "7699",
+      "max": "7762",
+      "mean": "7747",
+      "range": "63"
+    }
+  },
+  "routingCardinality": [
+    {
+      "entries": 1,
+      "diamondEip2535Gas": "26629",
+      "diamondCoreGas": "26732",
+      "careGas": "34379",
+      "careMinusDiamondEip2535": "7750"
+    },
+    {
+      "entries": 10,
+      "diamondEip2535Gas": "26629",
+      "diamondCoreGas": "26732",
+      "careGas": "34391",
+      "careMinusDiamondEip2535": "7762"
+    },
+    {
+      "entries": 50,
+      "diamondEip2535Gas": "26629",
+      "diamondCoreGas": "26732",
+      "careGas": "34391",
+      "careMinusDiamondEip2535": "7762"
+    },
+    {
+      "entries": 100,
+      "diamondEip2535Gas": "26629",
+      "diamondCoreGas": "26732",
+      "careGas": "34391",
+      "careMinusDiamondEip2535": "7762"
+    }
+  ],
+  "domainGrowth": [
+    {
+      "domainCount": 1,
+      "totalCapabilities": 100,
+      "diamondReferenceGas": "26629",
+      "careDispatchGas": "34391",
+      "careMinusDiamond": "7762",
+      "careDomainPartitionTotalGas": "2956068",
+      "raDeploymentGas": "324889",
+      "domainRegistrationGas": "49182",
+      "capabilityBindingGas": "2581997"
+    },
+    {
+      "domainCount": 2,
+      "totalCapabilities": 100,
+      "diamondReferenceGas": "26629",
+      "careDispatchGas": "34391",
+      "careMinusDiamond": "7762",
+      "careDomainPartitionTotalGas": "3355144",
+      "raDeploymentGas": "649778",
+      "domainRegistrationGas": "98364",
+      "capabilityBindingGas": "2607002"
+    },
+    {
+      "domainCount": 5,
+      "totalCapabilities": 100,
+      "diamondReferenceGas": "26629",
+      "careDispatchGas": "34391",
+      "careMinusDiamond": "7762",
+      "careDomainPartitionTotalGas": "4552360",
+      "raDeploymentGas": "1624445",
+      "domainRegistrationGas": "245898",
+      "capabilityBindingGas": "2682017"
+    },
+    {
+      "domainCount": 10,
+      "totalCapabilities": 100,
+      "diamondReferenceGas": "26629",
+      "careDispatchGas": "34391",
+      "careMinusDiamond": "7762",
+      "careDomainPartitionTotalGas": "6547692",
+      "raDeploymentGas": "3248878",
+      "domainRegistrationGas": "491772",
+      "capabilityBindingGas": "2807042"
+    },
+    {
+      "domainCount": 20,
+      "totalCapabilities": 100,
+      "diamondReferenceGas": "26629",
+      "careDispatchGas": "34391",
+      "careMinusDiamond": "7762",
+      "careDomainPartitionTotalGas": "10538164",
+      "raDeploymentGas": "6497732",
+      "domainRegistrationGas": "983580",
+      "capabilityBindingGas": "3056852"
+    }
+  ],
+  "evolutionSensitivity": [
+    {
+      "batchSize": 1,
+      "deploymentGas": {
+        "diamondEip2535": "109911",
+        "diamondCore": "109911",
+        "care": "109911"
+      },
+      "reconfigurationGas": {
+        "diamondEip2535": "134087",
+        "diamondCore": "33249",
+        "care": "33464"
+      },
+      "careVsDiamondCorePct": 0.6466,
+      "careVsDiamondEip2535Pct": -75.043,
+      "diamondEip2535BookkeepingPremiumVsCorePct": 303.2813,
+      "traces": {
+        "diamondEip2535": {
+          "SLOAD": 24,
+          "SSTORE": 15,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 1
+        },
+        "diamondCore": {
+          "SLOAD": 1,
+          "SSTORE": 1,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        },
+        "care": {
+          "SLOAD": 1,
+          "SSTORE": 1,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        }
+      }
+    },
+    {
+      "batchSize": 5,
+      "deploymentGas": {
+        "diamondEip2535": "109911",
+        "diamondCore": "109911",
+        "care": "109911"
+      },
+      "reconfigurationGas": {
+        "diamondEip2535": "179512",
+        "diamondCore": "66509",
+        "care": "67348"
+      },
+      "careVsDiamondCorePct": 1.2614,
+      "careVsDiamondEip2535Pct": -62.4827,
+      "diamondEip2535BookkeepingPremiumVsCorePct": 169.9063,
+      "traces": {
+        "diamondEip2535": {
+          "SLOAD": 72,
+          "SSTORE": 47,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 1
+        },
+        "diamondCore": {
+          "SLOAD": 5,
+          "SSTORE": 5,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        },
+        "care": {
+          "SLOAD": 5,
+          "SSTORE": 5,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        }
+      }
+    },
+    {
+      "batchSize": 10,
+      "deploymentGas": {
+        "diamondEip2535": "109911",
+        "diamondCore": "109911",
+        "care": "109911"
+      },
+      "reconfigurationGas": {
+        "diamondEip2535": "258112",
+        "diamondCore": "108081",
+        "care": "109715"
+      },
+      "careVsDiamondCorePct": 1.5118,
+      "careVsDiamondEip2535Pct": -57.4932,
+      "diamondEip2535BookkeepingPremiumVsCorePct": 138.8134,
+      "traces": {
+        "diamondEip2535": {
+          "SLOAD": 134,
+          "SSTORE": 88,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 1
+        },
+        "diamondCore": {
+          "SLOAD": 10,
+          "SSTORE": 10,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        },
+        "care": {
+          "SLOAD": 10,
+          "SSTORE": 10,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        }
+      }
+    },
+    {
+      "batchSize": 25,
+      "deploymentGas": {
+        "diamondEip2535": "109911",
+        "diamondCore": "109911",
+        "care": "109911"
+      },
+      "reconfigurationGas": {
+        "diamondEip2535": "470559",
+        "diamondCore": "232761",
+        "care": "236756"
+      },
+      "careVsDiamondCorePct": 1.7163,
+      "careVsDiamondEip2535Pct": -49.6862,
+      "diamondEip2535BookkeepingPremiumVsCorePct": 102.164,
+      "traces": {
+        "diamondEip2535": {
+          "SLOAD": 312,
+          "SSTORE": 207,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 1
+        },
+        "diamondCore": {
+          "SLOAD": 25,
+          "SSTORE": 25,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        },
+        "care": {
+          "SLOAD": 25,
+          "SSTORE": 25,
+          "CALL": 0,
+          "STATICCALL": 0,
+          "DELEGATECALL": 0
+        }
+      }
+    }
+  ],
+  "concernAblation": {
+    "scenarios": {
+      "A0-base": {
+        "gas": "34176",
+        "trace": {
+          "SLOAD": 2,
+          "SSTORE": 0,
+          "CALL": 0,
+          "STATICCALL": 1,
+          "DELEGATECALL": 1
+        },
+        "notes": "RK+RA+EM only."
+      },
+      "A1-plus-SS-read": {
+        "gas": "40541",
+        "trace": {
+          "SLOAD": 3,
+          "SSTORE": 0,
+          "CALL": 0,
+          "STATICCALL": 2,
+          "DELEGATECALL": 1
+        },
+        "notes": "EM reads SS; SS remains the state owner."
+      },
+      "A2-plus-SA-call": {
+        "gas": "40497",
+        "trace": {
+          "SLOAD": 3,
+          "SSTORE": 0,
+          "CALL": 0,
+          "STATICCALL": 2,
+          "DELEGATECALL": 1
+        },
+        "notes": "EM consumes independent SA behavior. SA does not read SS."
+      },
+      "A3-plus-SS-and-SA": {
+        "gas": "48109",
+        "trace": {
+          "SLOAD": 4,
+          "SSTORE": 0,
+          "CALL": 0,
+          "STATICCALL": 3,
+          "DELEGATECALL": 1
+        },
+        "notes": null
+      },
+      "A4-plus-SS-SA-OH": {
+        "gas": "60471",
+        "trace": {
+          "SLOAD": 7,
+          "SSTORE": 0,
+          "CALL": 1,
+          "STATICCALL": 3,
+          "DELEGATECALL": 1
+        },
+        "notes": "Adds independent ObservationHub to A3."
+      },
+      "A5-OH-failure-swallowed": {
+        "gas": "59937",
+        "trace": {
+          "SLOAD": 7,
+          "SSTORE": 0,
+          "CALL": 1,
+          "STATICCALL": 3,
+          "DELEGATECALL": 1
+        },
+        "notes": "ObservationHub deliberately reverts; business transaction must remain successful."
+      }
+    },
+    "increments": {
+      "ssReadVsBase": "6365",
+      "saCallVsBase": "6321",
+      "ssAndSaVsBase": "13933",
+      "observationVsSsAndSa": "12362",
+      "failedObservationVsSsAndSa": "11828"
+    }
+  }
+}

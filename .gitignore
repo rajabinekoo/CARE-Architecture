@@ -1,0 +1,9 @@
+node_modules/
+artifacts/
+cache/
+dist/
+coverage/
+results/raw/*.json
+results/raw/*.csv
+results/summary.json
+results/summary.md

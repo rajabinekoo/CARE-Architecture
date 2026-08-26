@@ -1,0 +1,7 @@
+scenario,gas,SLOAD,SSTORE,CALL,STATICCALL,DELEGATECALL
+A0-base,34176,2,0,0,1,1
+A1-plus-SS-read,40541,3,0,0,2,1
+A2-plus-SA-call,40497,3,0,0,2,1
+A3-plus-SS-and-SA,48109,4,0,0,3,1
+A4-plus-SS-SA-OH,60471,7,0,1,3,1
+A5-OH-failure-swallowed,59937,7,0,1,3,1

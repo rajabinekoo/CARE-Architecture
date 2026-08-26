@@ -1,0 +1,5 @@
+batchSize,diamondEip2535ReconfigurationGas,diamondCoreReconfigurationGas,careReconfigurationGas,careVsDiamondCorePct,careVsDiamondEip2535Pct
+1,134087,33249,33464,0.6466,-75.043
+5,179512,66509,67348,1.2614,-62.4827
+10,258112,108081,109715,1.5118,-57.4932
+25,470559,232761,236756,1.7163,-49.6862
