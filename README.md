@@ -261,6 +261,16 @@ CARE-Architecture/
 
 Generated build artifacts and local dependencies should not be committed unless explicitly required for an archival research release.
 
+## Security Analysis
+
+The repository also contains an explicit threat model and implementation-level adversarial security characterization:
+
+- `docs/THREAT_MODEL.md`
+- `docs/SECURITY_ANALYSIS.md`
+- `test/Security.test.ts`
+
+These artifacts document both enforced controls and residual risks, including the trusted-computing-base implications of `delegatecall` and the absence of generic reentrancy isolation in the current research implementation.
+
 ## Machine-Checked Formal Model
 
 The repository also includes a bounded TLA+ behavioral model under [`formal/`](formal/). The model is checked with TLC against selected architectural invariants covering authorization, domain-scoped resolution, localized reconfiguration, valid execution targets, Observation Hub failure isolation, and domain/authority registration consistency.
