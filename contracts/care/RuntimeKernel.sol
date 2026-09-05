@@ -13,6 +13,7 @@ contract RuntimeKernel {
     error Unauthorized();
     error InvalidDomain();
     error InvalidAuthority();
+    error AuthorityDomainMismatch(bytes32 expectedDomainId, bytes32 actualDomainId);
     error DomainNotRegistered(bytes32 domainId);
     error ExecutionFailed();
 
@@ -50,6 +51,17 @@ contract RuntimeKernel {
         if (domainId == bytes32(0)) revert InvalidDomain();
         if (authority == address(0) || authority.code.length == 0) {
             revert InvalidAuthority();
+        }
+
+        bytes32 declaredDomainId;
+        try IResolutionAuthority(authority).domainId() returns (bytes32 value) {
+            declaredDomainId = value;
+        } catch {
+            revert InvalidAuthority();
+        }
+
+        if (declaredDomainId != domainId) {
+            revert AuthorityDomainMismatch(domainId, declaredDomainId);
         }
 
         address previous = _authorities[domainId];

@@ -7,3 +7,6 @@ results/raw/*.json
 results/raw/*.csv
 results/summary.json
 results/summary.md
+
+# TLA+ Toolbox local workspace
+formal/*.toolbox/

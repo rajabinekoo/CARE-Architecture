@@ -6,6 +6,7 @@ import {
   decodeFunctionResult,
   encodeFunctionData,
   parseAbiParameters,
+  zeroAddress,
 } from "viem";
 import { capability, domain, selectorsOf } from "./helpers.js";
 
@@ -70,6 +71,32 @@ describe("CARE reference implementation: architectural conformance", async () =>
 
     assert.equal(await callDomain(domainA), 41n);
     assert.equal(await callDomain(domainB), 42n);
+  });
+
+  it("rejects a ResolutionAuthority registered under a different domain", async () => {
+    const kernel = await viem.deployContract("RuntimeKernel", [owner.account.address]);
+
+    const domainA = domain("authority-domain-A");
+    const domainB = domain("authority-domain-B");
+    const raA = await viem.deployContract("ResolutionAuthority", [
+      domainA,
+      owner.account.address,
+    ]);
+
+    await assert.rejects(
+      async () => kernel.write.registerDomain([domainB, raA.address]),
+      (error: unknown) => {
+        assert.match(String(error), /AuthorityDomainMismatch/);
+        return true;
+      },
+    );
+    assert.equal(await kernel.read.authorityOf([domainB]), zeroAddress);
+
+    await kernel.write.registerDomain([domainA, raA.address]);
+    assert.equal(
+      (await kernel.read.authorityOf([domainA])).toLowerCase(),
+      raA.address.toLowerCase(),
+    );
   });
 
   it("keeps architectural-state writes outside delegated EM authority", async () => {

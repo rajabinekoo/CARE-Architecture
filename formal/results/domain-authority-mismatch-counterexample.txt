@@ -1,0 +1,36 @@
+CARE TLA+ pre-fix counterexample
+================================
+
+Property:
+  RegisteredAuthorityMatchesDomain
+
+Result before strengthening RegisterDomain:
+  Invariant RegisteredAuthorityMatchesDomain is violated.
+
+Counterexample trace:
+
+State 1 - initial
+  domainAuthority = [D1 |-> "NO_RA", D2 |-> "NO_RA"]
+
+State 2
+  action = RegisterDomain("admin", "D2", "RA1")
+  domainAuthority = [D1 |-> "NO_RA", D2 |-> "RA1"]
+  lastDomainWriter = "admin"
+
+Declared authority-domain relation in the model:
+  AuthorityDomain("RA1") = "D1"
+
+Therefore the state violates the property because RA1 is registered under D2
+while RA1 declares D1.
+
+Resolution:
+  RegisterDomain was strengthened with:
+
+      /\ AuthorityDomain(ra) = d
+
+  The Solidity RuntimeKernel was aligned by checking
+  IResolutionAuthority(authority).domainId() == domainId before registration.
+  A regression test rejects mismatched authority/domain registration.
+
+Post-fix result:
+  See tlc-final.txt. The bounded model completed with no invariant violation.

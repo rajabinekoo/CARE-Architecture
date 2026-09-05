@@ -252,6 +252,7 @@ CARE-Architecture/
 ├── test/               Conformance tests and controlled experiments
 ├── scripts/            Result processing and summarization
 ├── docs/               Experimental design notes
+├── formal/             TLA+ bounded model, TLC config, and formal results
 ├── results/            Generated raw and derived evaluation data
 ├── hardhat.config.ts
 ├── package.json
@@ -259,6 +260,12 @@ CARE-Architecture/
 ```
 
 Generated build artifacts and local dependencies should not be committed unless explicitly required for an archival research release.
+
+## Machine-Checked Formal Model
+
+The repository also includes a bounded TLA+ behavioral model under [`formal/`](formal/). The model is checked with TLC against selected architectural invariants covering authorization, domain-scoped resolution, localized reconfiguration, valid execution targets, Observation Hub failure isolation, and domain/authority registration consistency.
+
+The checked-in formal artifacts include the final successful TLC output and a preserved counterexample from an earlier model version that exposed a domain/authority conformance gap. The Solidity registration path and its regression tests were subsequently aligned with the strengthened model constraint. See [`formal/README.md`](formal/README.md) for bounds, invariants, reproduction steps, and interpretation limits.
 
 ## Interpretation
 

@@ -177,9 +177,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "2956068",
+      "careDomainPartitionTotalGas": "2956705",
       "raDeploymentGas": "324889",
-      "domainRegistrationGas": "49182",
+      "domainRegistrationGas": "49819",
       "capabilityBindingGas": "2581997"
     },
     {
@@ -188,9 +188,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "3355144",
+      "careDomainPartitionTotalGas": "3356418",
       "raDeploymentGas": "649778",
-      "domainRegistrationGas": "98364",
+      "domainRegistrationGas": "99638",
       "capabilityBindingGas": "2607002"
     },
     {
@@ -199,9 +199,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "4552360",
+      "careDomainPartitionTotalGas": "4555545",
       "raDeploymentGas": "1624445",
-      "domainRegistrationGas": "245898",
+      "domainRegistrationGas": "249083",
       "capabilityBindingGas": "2682017"
     },
     {
@@ -210,9 +210,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "6547692",
+      "careDomainPartitionTotalGas": "6554062",
       "raDeploymentGas": "3248878",
-      "domainRegistrationGas": "491772",
+      "domainRegistrationGas": "498142",
       "capabilityBindingGas": "2807042"
     },
     {
@@ -221,9 +221,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "10538164",
+      "careDomainPartitionTotalGas": "10550904",
       "raDeploymentGas": "6497732",
-      "domainRegistrationGas": "983580",
+      "domainRegistrationGas": "996320",
       "capabilityBindingGas": "3056852"
     }
   ],

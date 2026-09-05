@@ -20,7 +20,7 @@ contract ResolutionAuthority is IResolutionAuthority {
     );
 
     address public immutable administrator;
-    bytes32 public immutable domainId;
+    bytes32 public immutable override domainId;
 
     mapping(bytes32 capabilityId => address module) private _modules;
 
@@ -53,7 +53,7 @@ contract ResolutionAuthority is IResolutionAuthority {
         }
     }
 
-    function resolve(bytes32 capabilityId) external view returns (address module) {
+    function resolve(bytes32 capabilityId) external view override returns (address module) {
         module = _modules[capabilityId];
         if (module == address(0)) revert CapabilityNotBound(capabilityId);
     }

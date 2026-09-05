@@ -1,0 +1,327 @@
+TLC2 Version 2.20 of Day Month 20?? (rev: 30ec586)
+Running breadth-first search Model-Checking with fp 80 and seed -4184108207798271854 with 8 workers on 16 cores with 2357MB heap and 5299MB offheap memory [pid: 724] (Linux 6.12.90+deb13.1-amd64 amd64, Eclipse Adoptium 17.0.16 x86_64, OffHeapDiskFPSet, DiskStateQueue).
+Starting SANY...
+Parsing file /home/ronin/Documents/CARE_Basics/formal/CARE.toolbox/Model_1/MC.tla
+Parsing file /home/ronin/Documents/CARE_Basics/formal/CARE.toolbox/Model_1/CARE.tla
+Parsing file /app/TLA/plugins/org.lamport.tlatools_1.0.0.202511052216/tla2sany/StandardModules/TLC.tla
+Parsing file /app/TLA/plugins/org.lamport.tlatools_1.0.0.202511052216/tla2sany/StandardModules/Naturals.tla
+Parsing file /app/TLA/plugins/org.lamport.tlatools_1.0.0.202511052216/tla2sany/StandardModules/Sequences.tla
+Parsing file /app/TLA/plugins/org.lamport.tlatools_1.0.0.202511052216/tla2sany/StandardModules/FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module CARE
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module MC
+Linting of module CARE
+Linting of module MC
+SANY finished.
+Starting... (2026-09-05 15:08:19)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-09-05 15:08:20.
+Progress(9) at 2026-09-05 15:08:23: 870,547 states generated (870,547 s/min), 141,083 distinct states found (141,083 ds/min), 79,551 states left on queue.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 2.8E-8
+  based on the actual fingerprints:  val = 1.2E-8
+The coverage statistics at 2026-09-05 15:08:29 (see https://explain.tlapl.us/module-coverage-statistics for how to interpret the following statistics).
+<lastBindingWriter line 61, col 5 to line 61, col 21 of module CARE>: 2
+<execDomain line 71, col 5 to line 71, col 14 of module CARE>: 3
+<execModule line 73, col 5 to line 73, col 14 of module CARE>: 4
+<lastBoundCapability line 66, col 5 to line 66, col 23 of module CARE>: 3
+<domainAuthority line 56, col 5 to line 56, col 19 of module CARE>: 4
+<capabilityBinding line 57, col 5 to line 57, col 21 of module CARE>: 252
+<previousBindings line 64, col 5 to line 64, col 20 of module CARE>: 252
+<observationStatus line 69, col 5 to line 69, col 21 of module CARE>: 4
+<lastBoundAuthority line 65, col 5 to line 65, col 22 of module CARE>: 3
+<architecturalState line 58, col 5 to line 58, col 22 of module CARE>: 4
+<execCapability line 72, col 5 to line 72, col 18 of module CARE>: 3
+<businessStatus line 68, col 5 to line 68, col 18 of module CARE>: 2
+<lastDomainWriter line 60, col 5 to line 60, col 20 of module CARE>: 2
+<lastSSWriter line 62, col 5 to line 62, col 16 of module CARE>: 2
+<init_178860829930151000 line 5, col 1 to line 5, col 23 of module MC>: 1:1
+  line 6, col 4 to line 6, col 44 of module MC: 1:30708
+  line 8, col 24 to line 9, col 44 of module MC: 1:1074
+  |line 8, col 26 to line 8, col 65 of module MC: 1:15564
+  |line 9, col 3 to line 9, col 42 of module MC: 1:17916
+  line 10, col 4 to line 10, col 53 of module MC: 1:14290
+  line 20, col 4 to line 21, col 44 of module MC: 1
+  |line 20, col 23 to line 21, col 44 of module MC: 1:40
+<RegisterDomain line 139, col 1 to line 139, col 28 of module CARE>: 4:122920
+  line 140, col 8 to line 140, col 30 of module CARE: 4454680
+  |line 140, col 8 to line 140, col 21 of module CARE: 4331760
+  line 142, col 8 to line 142, col 23 of module CARE: 860440
+  |line 142, col 8 to line 142, col 12 of module CARE: 737520
+  |line 142, col 18 to line 142, col 23 of module CARE: 737520
+  line 143, col 8 to line 143, col 20 of module CARE: 860440
+  |line 143, col 8 to line 143, col 12 of module CARE: 737520
+  |line 143, col 16 to line 143, col 20 of module CARE: 737520
+  line 145, col 8 to line 145, col 20 of module CARE: 368760
+  |line 145, col 8 to line 145, col 8 of module CARE: 245840
+  |line 145, col 14 to line 145, col 20 of module CARE: 245840
+  line 146, col 8 to line 146, col 25 of module CARE: 368760
+  |line 146, col 8 to line 146, col 9 of module CARE: 245840
+  |line 146, col 15 to line 146, col 25 of module CARE: 245840
+  line 148, col 8 to line 148, col 30 of module CARE: 368760
+  |line 148, col 8 to line 148, col 26 of module CARE: 245840
+  ||line 45, col 5 to line 49, col 17 of module CARE: 245840
+  |||line 45, col 8 to line 45, col 17 of module CARE: 245840
+  |||line 47, col 10 to line 49, col 17 of module CARE: 122920
+  ||line 148, col 24 to line 148, col 25 of module CARE: 245840
+  |line 148, col 30 to line 148, col 30 of module CARE: 245840
+  line 150, col 8 to line 151, col 42 of module CARE: 122920
+  line 153, col 8 to line 153, col 32 of module CARE: 122920
+  line 155, col 8 to line 172, col 10 of module CARE: 122920
+<BindCapability line 178, col 1 to line 178, col 31 of module CARE>: 15381:737520
+  line 179, col 8 to line 179, col 30 of module CARE: 13732800
+  |line 179, col 8 to line 179, col 21 of module CARE: 12995280
+  line 181, col 8 to line 181, col 23 of module CARE: 2950080
+  |line 181, col 8 to line 181, col 12 of module CARE: 2212560
+  |line 181, col 18 to line 181, col 23 of module CARE: 2212560
+  line 182, col 8 to line 182, col 20 of module CARE: 2950080
+  |line 182, col 8 to line 182, col 12 of module CARE: 2212560
+  |line 182, col 16 to line 182, col 20 of module CARE: 2212560
+  line 184, col 8 to line 184, col 25 of module CARE: 1475040
+  |line 184, col 8 to line 184, col 9 of module CARE: 737520
+  |line 184, col 15 to line 184, col 25 of module CARE: 737520
+  line 185, col 8 to line 185, col 25 of module CARE: 1475040
+  |line 185, col 8 to line 185, col 8 of module CARE: 737520
+  |line 185, col 14 to line 185, col 25 of module CARE: 737520
+  line 186, col 8 to line 186, col 20 of module CARE: 1475040
+  |line 186, col 8 to line 186, col 8 of module CARE: 737520
+  |line 186, col 14 to line 186, col 20 of module CARE: 737520
+  line 188, col 8 to line 188, col 44 of module CARE: 737520
+  line 190, col 8 to line 191, col 47 of module CARE: 737520
+  line 193, col 8 to line 193, col 31 of module CARE: 737520
+  line 194, col 8 to line 194, col 31 of module CARE: 737520
+  line 196, col 8 to line 196, col 33 of module CARE: 737520
+  line 198, col 8 to line 211, col 10 of module CARE: 737520
+<WriteSS line 220, col 1 to line 220, col 26 of module CARE>: 46074:245840
+  line 221, col 8 to line 221, col 30 of module CARE: 4577600
+  |line 221, col 8 to line 221, col 21 of module CARE: 4331760
+  line 223, col 8 to line 223, col 23 of module CARE: 983360
+  |line 223, col 8 to line 223, col 12 of module CARE: 737520
+  |line 223, col 18 to line 223, col 23 of module CARE: 737520
+  line 224, col 8 to line 224, col 20 of module CARE: 983360
+  |line 224, col 8 to line 224, col 12 of module CARE: 737520
+  |line 224, col 16 to line 224, col 20 of module CARE: 737520
+  line 226, col 8 to line 226, col 24 of module CARE: 491680
+  |line 226, col 8 to line 226, col 10 of module CARE: 245840
+  |line 226, col 16 to line 226, col 24 of module CARE: 245840
+  line 227, col 8 to line 227, col 28 of module CARE: 491680
+  |line 227, col 8 to line 227, col 12 of module CARE: 245840
+  |line 227, col 18 to line 227, col 28 of module CARE: 245840
+  line 229, col 8 to line 230, col 50 of module CARE: 245840
+  line 232, col 8 to line 232, col 28 of module CARE: 245840
+  line 234, col 8 to line 251, col 10 of module CARE: 245840
+<ExecuteObserved line 261, col 1 to line 261, col 35 of module CARE>: 99840:299520
+  line 262, col 8 to line 262, col 30 of module CARE: 26290080
+  |line 262, col 8 to line 262, col 21 of module CARE: 25990560
+  line 264, col 8 to line 264, col 23 of module CARE: 4724640
+  |line 264, col 8 to line 264, col 12 of module CARE: 4425120
+  |line 264, col 18 to line 264, col 23 of module CARE: 4425120
+  line 265, col 8 to line 265, col 20 of module CARE: 4724640
+  |line 265, col 8 to line 265, col 8 of module CARE: 4425120
+  |line 265, col 14 to line 265, col 20 of module CARE: 4425120
+  line 266, col 8 to line 266, col 25 of module CARE: 4724640
+  |line 266, col 8 to line 266, col 8 of module CARE: 4425120
+  |line 266, col 14 to line 266, col 25 of module CARE: 4425120
+  line 267, col 8 to line 267, col 25 of module CARE: 4724640
+  |line 267, col 8 to line 267, col 9 of module CARE: 4425120
+  |line 267, col 15 to line 267, col 25 of module CARE: 4425120
+  line 268, col 8 to line 268, col 20 of module CARE: 4724640
+  |line 268, col 8 to line 268, col 8 of module CARE: 4425120
+  |line 268, col 14 to line 268, col 20 of module CARE: 4425120
+  line 270, col 8 to line 270, col 30 of module CARE: 4724640
+  |line 270, col 8 to line 270, col 25 of module CARE: 4425120
+  |line 270, col 29 to line 270, col 30 of module CARE: 4425120
+  line 271, col 8 to line 271, col 35 of module CARE: 1405800
+  |line 271, col 8 to line 271, col 31 of module CARE: 1106280
+  |line 271, col 35 to line 271, col 35 of module CARE: 1106280
+  line 273, col 8 to line 273, col 22 of module CARE: 299520
+  line 274, col 8 to line 274, col 26 of module CARE: 299520
+  line 275, col 8 to line 275, col 22 of module CARE: 299520
+  line 277, col 8 to line 277, col 36 of module CARE: 299520
+  line 278, col 8 to line 278, col 37 of module CARE: 299520
+  line 280, col 8 to line 292, col 10 of module CARE: 299520
+<ObserveSuccess line 298, col 1 to line 298, col 14 of module CARE>: 99840:99840
+  line 299, col 8 to line 299, col 35 of module CARE: 460820
+  |line 299, col 8 to line 299, col 21 of module CARE: 360980
+  line 300, col 8 to line 300, col 36 of module CARE: 399360
+  |line 300, col 8 to line 300, col 24 of module CARE: 299520
+  line 302, col 8 to line 302, col 38 of module CARE: 99840
+  line 304, col 8 to line 322, col 10 of module CARE: 99840
+<ObserveFailure line 332, col 1 to line 332, col 14 of module CARE>: 99840:99840
+  line 333, col 8 to line 333, col 35 of module CARE: 460820
+  |line 333, col 8 to line 333, col 21 of module CARE: 360980
+  line 334, col 8 to line 334, col 36 of module CARE: 399360
+  |line 334, col 8 to line 334, col 24 of module CARE: 299520
+  line 336, col 8 to line 336, col 36 of module CARE: 99840
+  line 338, col 8 to line 356, col 10 of module CARE: 99840
+<ResetExecution line 362, col 1 to line 362, col 14 of module CARE>: 0:199680
+  line 363, col 8 to line 363, col 35 of module CARE: 560660
+  |line 363, col 8 to line 363, col 21 of module CARE: 360980
+  line 364, col 8 to line 364, col 51 of module CARE: 499200
+  |line 364, col 8 to line 364, col 24 of module CARE: 299520
+  |line 364, col 30 to line 364, col 51 of module CARE: 299520
+  line 366, col 8 to line 366, col 31 of module CARE: 199680
+  line 367, col 8 to line 367, col 34 of module CARE: 199680
+  line 369, col 8 to line 369, col 29 of module CARE: 199680
+  line 370, col 8 to line 370, col 37 of module CARE: 199680
+  line 371, col 8
+to line 371, col 29 of module CARE: 199680
+  line 373, col 8 to line 385, col 10 of module CARE: 199680
+<TypeOK line 423, col 1 to line 423, col 6 of module CARE>
+  line 424, col 5 to line 466, col 35 of module CARE: 360980
+  |line 424, col 8 to line 425, col 57 of module CARE: 360980
+  ||line 424, col 8 to line 424, col 22 of module CARE: 360980
+  ||line 425, col 13 to line 425, col 57 of module CARE: 360980
+  |||line 425, col 14 to line 425, col 20 of module CARE: 360980
+  |||line 425, col 26 to line 425, col 55 of module CARE: 360980
+  ||||line 425, col 26 to line 425, col 36 of module CARE: 360980
+  ||||line 425, col 43 to line 425, col 55 of module CARE: 360980:721960
+  |||||line 425, col 44 to line 425, col 54 of module CARE: 360980
+  |line 427, col 8 to line 429, col 56 of module CARE: 360980
+  ||line 427, col 8 to line 427, col 24 of module CARE: 360980
+  ||line 428, col 13 to line 429, col 56 of module CARE: 360980
+  |||line 428, col 14 to line 428, col 24 of module CARE: 360980
+  |||line 429, col 13 to line 429, col 55 of module CARE: 360980
+  ||||line 429, col 14 to line 429, col 25 of module CARE: 360980
+  ||||line 429, col 31 to line 429, col 53 of module CARE: 360980
+  |||||line 429, col 31 to line 429, col 37 of module CARE: 360980
+  |||||line 429, col 44 to line 429, col 53 of module CARE: 360980:721960
+  ||||||line 429, col 45 to line 429, col 52 of module CARE: 360980
+  |line 431, col 8 to line 432, col 38 of module CARE: 360980
+  |line 434, col 8 to line 435, col 33 of module CARE: 360980
+  ||line 434, col 8 to line 434, col 23 of module CARE: 360980
+  ||line 435, col 13 to line 435, col 33 of module CARE: 360980
+  |||line 435, col 13 to line 435, col 18 of module CARE: 360980
+  |||line 435, col 25 to line 435, col 33 of module CARE: 360980:721960
+  ||||line 435, col 26 to line 435, col 32 of module CARE: 360980
+  |line 437, col 8 to line 438, col 33 of module CARE: 360980
+  ||line 437, col 8 to line 437, col 24 of module CARE: 360980
+  ||line 438, col 13 to line 438, col 33 of module CARE: 360980
+  |||line 438, col 13 to line 438, col 18 of module CARE: 360980
+  |||line 438, col 25 to line 438, col 33 of module CARE: 360980:721960
+  ||||line 438, col 26 to line 438, col 32 of module CARE: 360980
+  |line 440, col 8 to line 441, col 33 of module CARE: 360980
+  ||line 440, col 8 to line 440, col 19 of module CARE: 360980
+  ||line 441, col 13 to line 441, col 33 of module CARE: 360980
+  |||line 441, col 13 to line 441, col 18 of module CARE: 360980
+  |||line 441, col 25 to line 441, col 33 of module CARE: 360980:721960
+  ||||line 441, col 26 to line 441, col 32 of module CARE: 360980
+  |line 443, col 8 to line 445, col 56 of module CARE: 360980
+  ||line 443, col 8 to line 443, col 23 of module CARE: 360980
+  ||line 444, col 13 to line 445, col 56 of module CARE: 360980
+  |||line 444, col 14 to line 444, col 24 of module CARE: 360980
+  |||line 445, col 13 to line 445, col 55 of module CARE: 360980
+  ||||line 445, col 14 to line 445, col 25 of module CARE: 360980
+  ||||line 445, col 31 to line 445, col 53 of module CARE: 360980
+  |||||line 445, col 31 to line 445, col 37 of module CARE: 360980
+  |||||line 445, col 44 to line 445, col 53 of module CARE: 360980:721960
+  ||||||line 445, col 45 to line 445, col 52 of module CARE: 360980
+  |line 447, col 8 to line 448, col 42 of module CARE: 360980
+  ||line 447, col 8 to line 447, col 25 of module CARE: 360980
+  ||line 448, col 13 to line 448, col 42 of module CARE: 360980
+  |||line 448, col 13 to line 448, col 23 of module CARE: 360980
+  |||line 448, col 30 to line 448, col 42 of module CARE: 360980:721960
+  ||||line 448, col 31 to line 448, col 41 of module CARE: 360980
+  |line 450, col 8 to line 451, col 44 of module CARE: 360980
+  ||line 450, col 8 to line 450, col 26 of module CARE: 360980
+  ||line 451, col 13 to line 451, col 44 of module CARE: 360980
+  |||line 451, col 13 to line 451, col 24 of module CARE: 360980
+  |||line 451, col 31 to line 451, col 44 of module CARE: 360980:721960
+  ||||line 451, col 32 to line 451, col 43 of module CARE: 360980
+  |line 453, col 8 to line 454, col 33 of module CARE: 360980
+  |line 456, col 8 to line 457, col 53 of module CARE: 360980
+  |line 459, col 8 to line 460, col 35 of module CARE: 360980
+  ||line 459, col 8 to line 459, col 17 of module CARE: 360980
+  ||line 460, col 13 to line 460, col 35 of module CARE: 360980
+  |||line 460, col 13 to line 460, col 19 of module CARE: 360980
+  |||line 460, col 26 to line 460, col 35 of module CARE: 360980:721960
+  ||||line 460, col 27 to line 460, col 34 of module CARE: 360980
+  |line 462, col 8 to line 463, col
+ 44 of module CARE: 360980
+  ||line 462, col 8 to line 462, col 21 of module CARE: 360980
+  ||line 463, col 13 to line 463, col 44 of module CARE: 360980
+  |||line 463, col 13 to line 463, col 24 of module CARE: 360980
+  |||line 463, col 31 to line 463, col 44 of module CARE: 360980:721960
+  ||||line 463, col 32 to line 463, col 43 of module CARE: 360980
+  |line 465, col 8 to line 466, col 35 of module CARE: 360980
+  ||line 465, col 8 to line 465, col 17 of module CARE: 360980
+  ||line 466, col 13 to line 466, col 35 of module CARE: 360980
+  |||line 466, col 13 to line 466, col 19 of module CARE: 360980
+  |||line 466, col 26 to line 466, col 35 of module CARE: 360980:721960
+  ||||line 466, col 27 to line 466, col 34 of module CARE: 360980
+<AuthorizedArchitecturalWriters line 472, col 1 to line 472, col 30 of module CARE>
+  line 473, col 5 to line 475, col 40 of module CARE: 360980
+<LocalizedCapabilityReconfiguration line 482, col 1 to line 482, col 34 of module CARE>
+  line 483, col 5 to line 499, col 48 of module CARE: 360980
+  |line 483, col 8 to line 483, col 39 of module CARE: 360980
+  |line 485, col 8 to line 499, col 48 of module CARE: 360960
+  ||line 487, col 9 to line 499, col 48 of module CARE: 902400
+  |||line 487, col 12 to line 487, col 41 of module CARE: 902400
+  |||line 488, col 12 to line 488, col 50 of module CARE: 541440
+  |||line 490, col 12 to line 493, col 56 of module CARE: 360960
+  ||||line 491, col 13 to line 493, col 56 of module CARE: 721920
+  |||||line 491, col 13 to line 491, col 26 of module CARE: 721920
+  |||||line 493, col 13 to line 493, col 56 of module CARE: 360960
+  ||||line 490, col 22 to line 490, col 32 of module CARE: 360960
+  |||line 495, col 12 to line 499, col 48 of module CARE: 360960
+  ||||line 496, col 13 to line 499, col 48 of module CARE: 721920
+  |||||line 496, col 13 to line 496, col 33 of module CARE: 721920
+  |||||line 498, col 13 to line 499, col 48 of module CARE: 360960
+  ||||line 495, col 21 to line 495, col 32 of module CARE: 360960
+  ||line 485, col 25 to line 485, col 35 of module CARE: 360960
+  ||line 486, col 33 to line 486, col 44 of module CARE: 360960
+<ObservationFailureIsolation line 506, col 1 to line 506, col 27 of module CARE>
+  line 507, col 5 to line 509, col 32 of module CARE: 360980
+  |line 507, col 5 to line 507, col 32 of module CARE: 360980
+  |line 509, col 5 to line 509, col 32 of module CARE: 99840
+<ExecutionTargetWasResolved line 516, col 1 to line 516, col 26 of module CARE>
+  line 517, col 5 to line 527, col 39 of module CARE: 360980
+  |line 517, col 8 to line 517, col 35 of module CARE: 360980
+  |line 519, col 8 to line 527, col 39 of module CARE: 299520
+  ||line 523, col 9 to line 527, col 39 of module CARE: 3744000
+  |||line 523, col 12 to line 523, col 25 of module CARE: 3744000
+  |||line 524, col 12 to line 524, col 29 of module CARE: 1946880
+  |||line 525, col 12 to line 525, col 25 of module CARE: 1048320
+  |||line 526, col 12 to line 526, col 34 of module CARE: 449280
+  |||line 527, col 12 to line 527, col 39 of module CARE: 299520
+  ||line 519, col 17 to line 519, col 23 of module CARE: 299520
+  ||line 520, col 17 to line 520, col 28 of module CARE: 299520
+  ||line 521, col 18 to line 521, col 28 of module CARE: 299520
+  ||line 522, col 17 to line 522, col 23 of module CARE: 299520
+<UniqueDomainScopedResolution line 533, col 1 to line 533, col 28 of module CARE>
+  line 534, col 5 to line 542, col 18 of module CARE: 360980
+  |line 539, col 9 to line 542, col 18 of module CARE: 25990560
+  ||line 539, col 10 to line 541, col 41 of module CARE: 25990560
+  |||line 539, col 13 to line 539, col 35 of module CARE: 25990560
+  |||line 540, col 13 to line 540, col 41 of module CARE: 9193320
+  |||line 541, col 13 to line 541, col 41 of module CARE: 2649600
+  ||line 542, col 12 to line 542, col 18 of module CARE: 883200
+  |line 534, col 14 to line 534, col 20 of module CARE: 360980
+  |line 535, col 14 to line 535, col 25 of module CARE: 360980
+  |line 536, col 15 to line 536, col 25 of module CARE: 360980
+  |line 537, col 15 to line 537, col 21 of module CARE: 360980
+  |line 538, col 15 to line 538, col 21 of module CARE: 360980
+<RegisteredAuthorityMatchesDomain line 553, col 1 to line 553, col 32 of module CARE>
+  line 554, col 5 to line 556, col 50 of module CARE: 360980
+  |line 555, col 9 to line 556, col 50 of module CARE: 721960
+  ||line 555, col 12 to line 555, col 43 of module CARE: 721960
+  ||line 556, col 12 to line 556, col 50 of module CARE: 510740
+  |||line 556, col 12 to line 556, col 46 of module CARE: 510740
+  ||||line 45, col 5 to line 49, col 17 of module CARE: 510740
+@
+  |||||line 45, col 8 to line 45, col 17 of module CARE: 510740
+  |||||line 47, col 10 to line 49, col 17 of module CARE: 255370
+  ||||line 556, col 28 to line 556, col 45 of module CARE: 510740
+  |||line 556, col 50 to line 556, col 50 of module CARE: 510740
+  |line 554, col 14 to line 554, col 20 of module CARE: 360980
+End of statistics.
+Progress(12) at 2026-09-05 15:08:29: 1,805,161 states generated (10,976,959 s/min), 360,980 distinct states found (2,195,074 ds/min), 0 states left on queue.
+1805161 states generated, 360980 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 12.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 19 and the 95th percentile is 3).
+Finished in 9872ms at (2026-09-05 15:08:29)
