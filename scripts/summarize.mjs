@@ -275,7 +275,7 @@ const concernAblation = {
 };
 
 const derived = {
-  benchmarkVersion: "2.0.0",
+  benchmarkVersion: "2.1.0",
   workloadLadder,
   workloadPattern: {
     absoluteCareMinusDiamondEip2535Gas: {
@@ -427,9 +427,11 @@ await writeFile(
 );
 
 const summaryLines = [
-  "# CARE Academic Evaluation v2 — Generated Summary",
+  "# CARE Academic Evaluation v2.1 — Generated Summary",
   "",
-  "## RQ1 — Workload ladder",
+  "## RQ1 — Runtime Cost",
+  "",
+  "### E1 — Workload ladder",
   "",
   "| Workload | Direct | EIP-2535 Diamond | DiamondCore control | CARE | CARE - Diamond | CARE vs Diamond |",
   "|---|---:|---:|---:|---:|---:|---:|",
@@ -440,16 +442,18 @@ const summaryLines = [
   "",
   `Absolute CARE-Diamond delta range across workloads: **${minAbsDelta}–${maxAbsDelta} gas** (mean ${meanAbsDelta}).`,
   "",
-  "## RQ2 — Evolution sensitivity",
+  "## RQ2 — Architectural Growth",
   "",
-  "| Replaced entries | EIP-2535 Diamond | DiamondCore control | CARE | CARE vs Core | CARE vs EIP-2535 |",
-  "|---:|---:|---:|---:|---:|---:|",
-  ...evolutionSensitivity.map(
+  "### E2 — Routing cardinality",
+  "",
+  "| Entries | EIP-2535 Diamond | DiamondCore control | CARE | CARE - Diamond |",
+  "|---:|---:|---:|---:|---:|",
+  ...routingCardinality.map(
     (r) =>
-      `| ${r.batchSize} | ${r.reconfigurationGas.diamondEip2535} | ${r.reconfigurationGas.diamondCore} | ${r.reconfigurationGas.care} | ${r.careVsDiamondCorePct}% | ${r.careVsDiamondEip2535Pct}% |`,
+      `| ${r.entries} | ${r.diamondEip2535Gas} | ${r.diamondCoreGas} | ${r.careGas} | ${r.careMinusDiamondEip2535} |`,
   ),
   "",
-  "## RQ3 — Domain growth at constant total capabilities",
+  "### E3 — Domain growth at constant total capabilities",
   "",
   "| CARE domains | Total capabilities | Diamond reference dispatch | CARE dispatch | Delta | CARE domain-partition cost |",
   "|---:|---:|---:|---:|---:|---:|",
@@ -458,7 +462,20 @@ const summaryLines = [
       `| ${r.domainCount} | ${r.totalCapabilities} | ${r.diamondReferenceGas} | ${r.careDispatchGas} | ${r.careMinusDiamond} | ${r.careDomainPartitionTotalGas} |`,
   ),
   "",
-  "## RQ4 — CARE concern ablation",
+  "## RQ3 — Localized Evolution",
+  "",
+  "### E4 — Evolution sensitivity",
+  "",
+  "| Replaced entries | EIP-2535 Diamond | DiamondCore control | CARE | CARE vs Core | CARE vs EIP-2535 |",
+  "|---:|---:|---:|---:|---:|---:|",
+  ...evolutionSensitivity.map(
+    (r) =>
+      `| ${r.batchSize} | ${r.reconfigurationGas.diamondEip2535} | ${r.reconfigurationGas.diamondCore} | ${r.reconfigurationGas.care} | ${r.careVsDiamondCorePct}% | ${r.careVsDiamondEip2535Pct}% |`,
+  ),
+  "",
+  "## RQ4 — Independent Architectural Concerns",
+  "",
+  "### E5 — CARE concern ablation",
   "",
   "| Scenario | Gas | Trace |",
   "|---|---:|---|",

@@ -1,14 +1,16 @@
-# Paper Evaluation Mapping v2
+# Paper Evaluation Mapping v2.1
 
 The paper should not reproduce the thesis evaluation chapter. Use only the empirical story needed for the article.
 
 ## Section 4 — Experimental Method
 
 ### 4.1 Research Questions
-- RQ1 runtime overhead across workload complexity
-- RQ2 localized-evolution sensitivity
-- RQ3 domain-growth behavior
-- RQ4 explicit architectural-concern cost
+- RQ1 — Runtime Cost
+- RQ2 — Architectural Growth
+  - E2 routing cardinality
+  - E3 domain growth with constant total capability count
+- RQ3 — Localized Evolution
+- RQ4 — Independent Architectural Concerns
 
 ### 4.2 Implementations
 Briefly describe:
@@ -40,16 +42,16 @@ Recommended figures/tables generated from `results/paper-data/`:
    - y: absolute gas delta
    - This is the key test of a near-constant architectural premium.
 
-3. **Figure 3 — Evolution sensitivity**
-   - x: number of replaced entries (1, 5, 10, 25)
-   - y: reconfiguration gas
-   - EIP-2535 / DiamondCore / CARE
-
-4. **Figure 4 — Domain growth**
+3. **Figure 3 — Architectural growth / domain partitioning**
    - x: CARE domain count
    - y: dispatch gas
    - CARE + constant 100-selector Diamond reference
    - Report domain-partitioning cost separately.
+
+4. **Figure 4 — Localized evolution**
+   - x: number of replaced entries (1, 5, 10, 25)
+   - y: reconfiguration gas
+   - EIP-2535 / DiamondCore / CARE
 
 5. **Table 1 — CARE concern ablation**
    - A0–A5 gas and opcode counts.

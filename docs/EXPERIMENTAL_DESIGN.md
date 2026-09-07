@@ -1,4 +1,4 @@
-# Experimental Design v2
+# Experimental Design v2.1
 
 ## Purpose
 
@@ -18,9 +18,9 @@ The experiments deliberately distinguish between:
 
 ---
 
-## RQ1 — Runtime overhead across workload complexity
+## RQ1 — Runtime Cost
 
-**Question:** Is CARE's additional runtime cost a workload-specific artifact, or does a stable architectural premium appear across increasingly non-trivial workloads?
+**Question:** What runtime cost does domain-scoped resolution introduce relative to the evaluated modular baselines?
 
 One identical `BenchmarkWorkload` bytecode implementation is used:
 1. directly;
@@ -48,38 +48,25 @@ Primary interpretation:
 
 ---
 
-## RQ2 — Localized-evolution sensitivity
+## RQ2 — Architectural Growth
 
-**Question:** How does reconfiguration cost grow when 1, 5, 10, or 25 routing entries are replaced?
+**Question:** How do routing cardinality and finer domain partitioning affect dispatch cost and one-time architectural setup cost?
 
-Three implementations are evaluated:
+### E2 — Routing cardinality
 
-1. **EIP-2535 Diamond** — practical baseline with selector/facet bookkeeping;
-2. **DiamondCore** — routing-only control with a selector-to-facet mapping;
-3. **CARE RA** — domain-local capability-to-EM mapping.
-
-All three use the same V1/V2 implementation bytecode.
+Routing tables containing 1, 10, 50, and 100 entries are evaluated for EIP-2535, DiamondCore, and CARE.
 
 Metrics:
-- V2 deployment gas;
-- reconfiguration gas;
-- opcode counts;
-- cost as replacement batch size increases.
+- dispatch gas at each routing-table cardinality;
+- CARE − EIP-2535 runtime delta.
 
 Interpretation:
-- CARE vs EIP-2535 reports practical implementation trade-offs;
-- CARE vs DiamondCore is the more symmetric routing-mutation control;
-- the difference between EIP-2535 and DiamondCore estimates the cost of standard management bookkeeping in this implementation.
+- this experiment checks dispatch behavior within the tested cardinalities;
+- it is not evidence of unrestricted architectural scalability.
 
-Do **not** claim that CARE is intrinsically cheaper than all Diamond implementations.
+### E3 — Domain growth with constant total capability count
 
----
-
-## RQ3 — Domain growth with constant total capability count
-
-**Question:** Does CARE dispatch cost change as the same 100 capabilities are partitioned across more Resolution Authorities?
-
-Configurations:
+The same 100 CARE capabilities are partitioned across:
 
 - 1 domain × 100 capabilities
 - 2 domains × 50 capabilities
@@ -103,9 +90,36 @@ Interpretation:
 
 ---
 
-## RQ4 — Architectural-concern ablation
+## RQ3 — Localized Evolution
 
-**Question:** What runtime cost is introduced by explicit SS, SA, and OH participation in CARE?
+**Question:** What is the operational cost of replacing capability bindings, and how does it compare with a minimal routing update and the evaluated EIP-2535 reconfiguration path?
+
+The benchmark replaces 1, 5, 10, or 25 routing entries in:
+
+1. **EIP-2535 Diamond** — practical baseline with `DiamondCutFacet` and `DiamondLoupeFacet` installed, plus selector/facet bookkeeping;
+2. **DiamondCore** — routing-only control with a selector-to-facet mapping;
+3. **CARE RA** — domain-local capability-to-EM mapping.
+
+All three use the same V1/V2 implementation bytecode.
+
+Metrics:
+- V2 deployment gas;
+- reconfiguration gas;
+- opcode counts;
+- cost as replacement batch size increases.
+
+Interpretation:
+- CARE vs EIP-2535 reports practical implementation trade-offs;
+- CARE vs DiamondCore is the more symmetric routing-mutation control;
+- the difference between EIP-2535 and DiamondCore estimates the cost of standard management bookkeeping in this implementation.
+
+Do **not** claim that CARE is intrinsically cheaper than all Diamond implementations.
+
+---
+
+## RQ4 — Independent Architectural Concerns
+
+**Question:** What incremental runtime cost is introduced by explicit SS, SA, and OH participation in CARE?
 
 Scenarios:
 
@@ -132,14 +146,6 @@ A5 is failure-injection evidence for this reference implementation only. It is n
 
 ---
 
-## Secondary experiment — Routing-table cardinality
-
-Routing tables of 1, 10, 50, and 100 entries are retained as a supporting experiment.
-
-This experiment is not called "architectural scalability". It checks the expected behavior of mapping-based dispatch as table cardinality grows.
-
----
-
 ## Reproducibility rules
 
 1. Solidity compiler: 0.8.28.
@@ -149,5 +155,6 @@ This experiment is not called "architectural scalability". It checks the expecte
 5. Deterministic gas is not treated as a stochastic sample.
 6. Runtime workloads start from equivalent fresh state.
 7. One identical business-logic contract is used across Direct/Diamond/CARE.
-8. Every practical EIP-2535 comparison is distinguished from the DiamondCore methodological control.
-9. Raw records and environment metadata must be archived with the exact source revision.
+8. Every practical EIP-2535 measurement uses the same base stack with `DiamondCutFacet` and `DiamondLoupeFacet` installed before workload registration or reconfiguration.
+9. Every practical EIP-2535 comparison is distinguished from the DiamondCore methodological control.
+10. Raw records and environment metadata must be archived with the exact source revision.

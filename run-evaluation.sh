@@ -9,7 +9,7 @@ fi
 echo "[2/4] Building contracts"
 npx hardhat build
 
-echo "[3/4] Running architectural conformance tests and v2 academic evaluation"
+echo "[3/4] Running architectural conformance tests and v2.1 academic evaluation"
 npx hardhat test nodejs
 
 echo "[4/4] Generating paper-oriented summaries"

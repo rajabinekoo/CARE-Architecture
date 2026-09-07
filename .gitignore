@@ -10,3 +10,9 @@ results/summary.md
 
 # TLA+ Toolbox local workspace
 formal/*.toolbox/
+
+# Generated paper figures
+results/figures/
+
+# Python virtualenv
+.venv

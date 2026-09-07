@@ -1,5 +1,5 @@
 {
-  "benchmarkVersion": "2.0.0",
+  "benchmarkVersion": "2.1.0",
   "workloadLadder": [
     {
       "workload": "W0-compute",
@@ -57,13 +57,13 @@
       "workload": "W2-external-read",
       "directGas": "25221",
       "diamondEip2535Gas": "30167",
-      "diamondCoreGas": "30258",
+      "diamondCoreGas": "30270",
       "careGas": "37929",
       "careMinusDiamondEip2535": "7762",
       "careVsDiamondEip2535Pct": 25.7301,
       "careVsDirectPct": 50.3865,
       "diamondEip2535VsDirectPct": 19.6106,
-      "diamondCoreVsDiamondEip2535Pct": 0.3016,
+      "diamondCoreVsDiamondEip2535Pct": 0.3414,
       "careTrace": {
         "SLOAD": 2,
         "SSTORE": 0,
@@ -107,15 +107,15 @@
     },
     {
       "workload": "W4-marketplace",
-      "directGas": "66192",
-      "diamondEip2535Gas": "71141",
+      "directGas": "66180",
+      "diamondEip2535Gas": "71153",
       "diamondCoreGas": "71256",
       "careGas": "78840",
-      "careMinusDiamondEip2535": "7699",
-      "careVsDiamondEip2535Pct": 10.8221,
-      "careVsDirectPct": 19.108,
-      "diamondEip2535VsDirectPct": 7.4767,
-      "diamondCoreVsDiamondEip2535Pct": 0.1616,
+      "careMinusDiamondEip2535": "7687",
+      "careVsDiamondEip2535Pct": 10.8034,
+      "careVsDirectPct": 19.1296,
+      "diamondEip2535VsDirectPct": 7.5143,
+      "diamondCoreVsDiamondEip2535Pct": 0.1447,
       "careTrace": {
         "SLOAD": 10,
         "SSTORE": 5,
@@ -134,10 +134,10 @@
   ],
   "workloadPattern": {
     "absoluteCareMinusDiamondEip2535Gas": {
-      "min": "7699",
+      "min": "7687",
       "max": "7762",
-      "mean": "7747",
-      "range": "63"
+      "mean": "7744",
+      "range": "75"
     }
   },
   "routingCardinality": [
@@ -199,9 +199,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "4555545",
+      "careDomainPartitionTotalGas": "4555557",
       "raDeploymentGas": "1624445",
-      "domainRegistrationGas": "249083",
+      "domainRegistrationGas": "249095",
       "capabilityBindingGas": "2682017"
     },
     {
@@ -210,9 +210,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "6554062",
+      "careDomainPartitionTotalGas": "6554098",
       "raDeploymentGas": "3248878",
-      "domainRegistrationGas": "498142",
+      "domainRegistrationGas": "498178",
       "capabilityBindingGas": "2807042"
     },
     {
@@ -221,9 +221,9 @@
       "diamondReferenceGas": "26629",
       "careDispatchGas": "34391",
       "careMinusDiamond": "7762",
-      "careDomainPartitionTotalGas": "10550904",
+      "careDomainPartitionTotalGas": "10550868",
       "raDeploymentGas": "6497732",
-      "domainRegistrationGas": "996320",
+      "domainRegistrationGas": "996284",
       "capabilityBindingGas": "3056852"
     }
   ],
@@ -237,12 +237,12 @@
       },
       "reconfigurationGas": {
         "diamondEip2535": "134087",
-        "diamondCore": "33249",
+        "diamondCore": "33261",
         "care": "33464"
       },
-      "careVsDiamondCorePct": 0.6466,
+      "careVsDiamondCorePct": 0.6103,
       "careVsDiamondEip2535Pct": -75.043,
-      "diamondEip2535BookkeepingPremiumVsCorePct": 303.2813,
+      "diamondEip2535BookkeepingPremiumVsCorePct": 303.1358,
       "traces": {
         "diamondEip2535": {
           "SLOAD": 24,

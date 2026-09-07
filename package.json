@@ -1,6 +1,6 @@
 {
   "name": "care-academic-evaluation",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "Q1-oriented reproducible empirical evaluation harness for CARE with EIP-2535 Diamond, routing-control, workload ladder, domain-growth, evolution-sensitivity, and concern-ablation experiments.",

@@ -75,11 +75,13 @@ A lower-bound execution path without modular architectural dispatch.
 
 The practical modular baseline includes:
 
-- `diamondCut`;
+- `diamondCut` and `DiamondCut` change-history events;
 - Add / Replace / Remove operations;
 - selector and facet bookkeeping;
-- loupe support;
+- `DiamondLoupeFacet` installed in every measured EIP-2535 stack;
 - fallback-based `delegatecall`.
+
+The benchmark installs the loupe before workload selectors are registered. This keeps runtime, routing-cardinality, domain-reference, and evolution measurements on the same practical Diamond feature set instead of testing loupe only in a separate conformance test.
 
 ### DiamondCore
 
@@ -242,6 +244,48 @@ results/paper-data/concern-ablation.csv
 
 The `paper-data` files provide compact datasets intended for tables, figures, and reproducible analysis.
 
+
+## Generate Paper Figures 6–8
+
+The repository includes a small Python plotting script that reads the generated CSV files under `results/paper-data/` and produces the paper figures directly from the benchmark outputs. It intentionally generates only **Fig. 6, Fig. 7, and Fig. 8**.
+
+The committed `.env` file contains non-secret plotting configuration:
+
+```dotenv
+CARE_PAPER_DATA_DIR=results/paper-data
+CARE_FIGURES_DIR=results/figures
+CARE_FIGURE_DPI=300
+CARE_FIGURE_FORMATS=png,pdf
+```
+
+Create a Python virtual environment and install the plotting dependency:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-figures.txt
+```
+
+Make sure the evaluation outputs already exist. If needed, regenerate them first:
+
+```bash
+./run-evaluation.sh
+```
+
+Then generate the figures:
+
+```bash
+python scripts/generate-paper-figures.py
+```
+
+The script produces:
+
+- **Fig. 6 — Runtime execution cost across the workload ladder.** It reads `workload-ladder.csv` and shows Direct, EIP-2535, DiamondCore, and CARE gas together with the absolute and relative CARE–EIP-2535 difference.
+- **Fig. 7 — Runtime and one-time costs of CARE domain partitioning.** It reads `domain-growth.csv` and contrasts stable per-request dispatch cost with the increasing one-time cost of creating finer Resolution Authority partitions.
+- **Fig. 8 — Reconfiguration gas across replacement cardinalities.** It reads `evolution-sensitivity.csv` and compares localized replacement cost for EIP-2535, DiamondCore, and CARE.
+
+By default, both PNG and PDF versions are written to `results/figures/`. Change `CARE_FIGURE_FORMATS`, `CARE_FIGURE_DPI`, or the input/output directories in `.env` if another publication format is required.
+
 ## Repository Structure
 
 At a high level:
@@ -250,7 +294,7 @@ At a high level:
 CARE-Architecture/
 ├── contracts/          Solidity implementations and evaluation contracts
 ├── test/               Conformance tests and controlled experiments
-├── scripts/            Result processing and summarization
+├── scripts/            Result processing, summarization, and paper-figure generation
 ├── docs/               Experimental design notes
 ├── formal/             TLA+ bounded model, TLC config, and formal results
 ├── results/            Generated raw and derived evaluation data

@@ -21,10 +21,11 @@ import {
 } from "./helpers.js";
 
 const RESULTS_DIR = "results/raw";
+const BENCHMARK_VERSION = "2.1.0";
 const records: BenchmarkRecord[] = [];
 
 const metadata: Record<string, unknown> = {
-  benchmarkVersion: "2.0.0",
+  benchmarkVersion: BENCHMARK_VERSION,
   compiler: "solc 0.8.28",
   optimizer: { enabled: true, runs: 200 },
   evmVersion: "cancun",
@@ -36,9 +37,15 @@ const metadata: Record<string, unknown> = {
   ],
   methodologicalControls: [
     "Direct lower bound",
-    "EIP-2535 Diamond practical baseline",
+    "EIP-2535 Diamond practical baseline with DiamondCut + DiamondLoupe installed",
     "DiamondCore routing-only control baseline",
     "identical BenchmarkWorkload bytecode used directly, as facet, and as CARE EM",
+  ],
+  eip2535BaselineFeatures: [
+    "DiamondCutFacet installed by the Diamond constructor and recorded by DiamondCut event",
+    "DiamondLoupeFacet installed before measured workload registration/dispatch/reconfiguration",
+    "Add/Replace/Remove selector bookkeeping",
+    "fallback delegatecall dispatch",
   ],
   note:
     "Gas is deterministic for identical EVM state and calldata. Repetition is not treated as an independent statistical sample.",
@@ -135,17 +142,57 @@ async function installFacet(
   ]);
 }
 
-async function deployEip2535(workload: any) {
+async function deployEip2535Base() {
   const cutFacet = await viem.deployContract("DiamondCutFacet");
   const diamond = await viem.deployContract("Diamond", [
     owner.account.address,
     cutFacet.address,
   ]);
-  await receipt(await installFacet(diamond.address, workload, 0));
+  const loupeFacet = await viem.deployContract("DiamondLoupeFacet");
+
+  // Keep the measured EIP-2535 stack feature-complete with respect to the
+  // baseline described by the paper: management + loupe + fallback dispatch.
+  // The loupe is installed before workload selectors so every measured
+  // registration/reconfiguration runs against the same practical baseline.
+  await receipt(await installFacet(diamond.address, loupeFacet, 0));
+
+  const loupe = await viem.getContractAt("IDiamondLoupe", diamond.address);
+  const facetAddresses = (await loupe.read.facetAddresses()).map((address) =>
+    address.toLowerCase(),
+  );
+
+  assert.ok(
+    facetAddresses.includes(cutFacet.address.toLowerCase()),
+    "EIP-2535 baseline must expose DiamondCutFacet through the loupe",
+  );
+  assert.ok(
+    facetAddresses.includes(loupeFacet.address.toLowerCase()),
+    "EIP-2535 baseline must expose DiamondLoupeFacet through the loupe",
+  );
+
+  return { cutFacet, diamond, loupeFacet, loupe };
+}
+
+async function deployEip2535(workload: any) {
+  const stack = await deployEip2535Base();
+  await receipt(await installFacet(stack.diamond.address, workload, 0));
+
+  const workloadSelectors = selectorsOf(workload.abi);
+  for (const selector of workloadSelectors) {
+    const resolvedFacet = await stack.loupe.read.facetAddress([selector]);
+    assert.equal(
+      resolvedFacet.toLowerCase(),
+      workload.address.toLowerCase(),
+      `workload selector ${selector} must resolve to the workload facet`,
+    );
+  }
 
   return {
-    address: diamond.address,
-    contract: await viem.getContractAt("BenchmarkWorkload", diamond.address),
+    address: stack.diamond.address,
+    contract: await viem.getContractAt(
+      "BenchmarkWorkload",
+      stack.diamond.address,
+    ),
   };
 }
 
@@ -265,11 +312,13 @@ after(async () => {
     "utf8",
   );
 
-  console.log(`\nAcademic benchmark v2 data written to ${RESULTS_DIR}/`);
+  console.log(
+    `\nAcademic benchmark ${BENCHMARK_VERSION} data written to ${RESULTS_DIR}/`,
+  );
 });
 
 describe(
-  "Academic Evaluation v2: CARE vs EIP-2535 Diamond with methodological controls",
+  "Academic Evaluation v2.1: CARE vs EIP-2535 Diamond with methodological controls",
   () => {
     it("E1 - workload ladder isolates absolute and relative runtime overhead", async () => {
       const architectures: Architecture[] = [
@@ -464,14 +513,13 @@ describe(
 
         // EIP-2535 Diamond.
         {
-          const cutFacet = await viem.deployContract("DiamondCutFacet");
-          const diamond = await viem.deployContract("Diamond", [
-            owner.account.address,
-            cutFacet.address,
-          ]);
+          const stack = await deployEip2535Base();
           const v1 = await viem.deployContract("GenericWorkloadV1");
 
-          const cut = await viem.getContractAt("IDiamondCut", diamond.address);
+          const cut = await viem.getContractAt(
+            "IDiamondCut",
+            stack.diamond.address,
+          );
           await recordTx({
             experiment: "routing-cardinality-registration",
             architecture: "diamond-eip2535",
@@ -490,7 +538,7 @@ describe(
               "0x",
             ]),
             notes:
-              "Registration includes EIP-2535 selector/facet bookkeeping and is a secondary metric.",
+              "DiamondCut + DiamondLoupe are pre-installed; measured registration adds workload selectors with EIP-2535 facet/loupe bookkeeping.",
           });
 
           await recordTx({
@@ -500,7 +548,7 @@ describe(
             scale,
             capabilityCount: scale,
             hash: await owner.sendTransaction({
-              to: diamond.address,
+              to: stack.diamond.address,
               data: calldata,
             }),
           });
@@ -599,13 +647,12 @@ describe(
 
         // Constant 100-selector EIP-2535 reference line.
         {
-          const cutFacet = await viem.deployContract("DiamondCutFacet");
-          const diamond = await viem.deployContract("Diamond", [
-            owner.account.address,
-            cutFacet.address,
-          ]);
+          const stack = await deployEip2535Base();
           const v1 = await viem.deployContract("GenericWorkloadV1");
-          const cut = await viem.getContractAt("IDiamondCut", diamond.address);
+          const cut = await viem.getContractAt(
+            "IDiamondCut",
+            stack.diamond.address,
+          );
 
           await receipt(
             await cut.write.diamondCut([
@@ -628,7 +675,7 @@ describe(
             domainCount,
             capabilityCount: totalCapabilities,
             hash: await owner.sendTransaction({
-              to: diamond.address,
+              to: stack.diamond.address,
               data: finalCalldata,
             }),
             notes:
@@ -731,13 +778,11 @@ describe(
 
         // EIP-2535 Diamond: practical baseline with required management bookkeeping.
         {
-          const cutFacet = await viem.deployContract("DiamondCutFacet");
-          const diamond = await viem.deployContract("Diamond", [
-            owner.account.address,
-            cutFacet.address,
-          ]);
+          const stack = await deployEip2535Base();
           const v1 = await viem.deployContract("GenericWorkloadV1");
-          await receipt(await installFacet(diamond.address, v1, 0, selectors));
+          await receipt(
+            await installFacet(stack.diamond.address, v1, 0, selectors),
+          );
 
           const v2 = await deployMeasured("GenericWorkloadV2");
           records.push({
@@ -756,13 +801,13 @@ describe(
             scenario: `replace-${batchSize}`,
             batchSize,
             hash: await installFacet(
-              diamond.address,
+              stack.diamond.address,
               v2.contract,
               1,
               selectors,
             ),
             notes:
-              "Practical EIP-2535 baseline; includes selector/facet/loupe bookkeeping.",
+              "Practical EIP-2535 baseline with DiamondCut + DiamondLoupe installed before measured selector replacement.",
           });
         }
 
