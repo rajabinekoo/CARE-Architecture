@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "CARE Architecture"
+type: software
+authors:
+  - family-names: "Rajabi Nekoo"
+    given-names: "Ali"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/rajabinekoo/CARE-Architecture"
+abstract: >
+  CARE (Capability-Aware Resolution Architecture) is a research
+  architecture for modular and upgradeable smart contract systems.
+keywords:
+  - smart contracts
+  - software architecture
+  - blockchain
+  - modular architecture
+  - Solidity
+  - EIP-2535
