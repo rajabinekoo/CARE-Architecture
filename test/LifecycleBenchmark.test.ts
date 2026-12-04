@@ -10,6 +10,9 @@ type Profile = typeof profiles[number] | "care-integrity";
 type Contract = { address: Address; abi: Abi };
 const cells = [[1,1,1],[1,8,1],[1,32,1],[4,8,1],[16,8,1],[16,32,1],[4,8,4],[4,8,8],[4,32,32]] as const;
 const repeats = 3;
+// Stay within the observed Hardhat L1 transaction cap for every migration copy.
+// Receipt gasUsed, not this explicit limit, is the measured cost.
+const migrationCopyGasLimit = 16_777_216n;
 const rows: G9Row[] = [];
 const codeHashes = new Map<string, Hex>();
 
@@ -20,8 +23,8 @@ describe("G9: controlled lifecycle and workload measurements", { skip: process.e
   const [global, localA, localB, user, reviewer] = wallets;
   type Actor = typeof global;
   const read = async (target: Contract, name: string, args: readonly unknown[]) => decodeFunctionResult({abi:target.abi,functionName:name,data:requireHex((await client.call({account:user.account.address,to:target.address,data:encodeCall(target.abi,name,args)})).data)});
-  async function send(target: Contract, name: string, args: readonly unknown[], actor: Actor) {
-    const hash=await actor.sendTransaction({account:actor.account,chain:actor.chain,to:target.address,data:encodeCall(target.abi,name,args)});
+  async function send(target: Contract, name: string, args: readonly unknown[], actor: Actor, gas?: bigint) {
+    const hash=await actor.sendTransaction({account:actor.account,chain:actor.chain,to:target.address,data:encodeCall(target.abi,name,args),...(gas === undefined ? {} : {gas})});
     const r=await client.waitForTransactionReceipt({hash}); assert.equal(r.status,"success"); return r;
   }
   function recorder() { return phaseRecorder(() => client.getBlockNumber({cacheTime:0}), async n => {
@@ -144,12 +147,12 @@ describe("G9: controlled lifecycle and workload measurements", { skip: process.e
     const before=await snapshot(old),otherBefore=await snapshot(other);assert.equal(before.length,count);
     const target=await p.phase("deploy-destination",()=>viem.deployContract("G8DatasetV2",[k.address,role,old.address]));
     await p.phase("begin",()=>send(k,"begin",[role,target.address],global));
-    for(let i=0;i<Math.ceil(count/batch);i++)await p.phase(`copy-${i}`,async()=>{await send(k,"copy",[BigInt(batch)],global);assert.equal(await read(target,"cursor",[]),BigInt(Math.min((i+1)*batch,count)));});
+    for(let i=0;i<Math.ceil(count/batch);i++)await p.phase(`copy-${i}`,async()=>{await send(k,"copy",[BigInt(batch)],global,migrationCopyGasLimit);assert.equal(await read(target,"cursor",[]),BigInt(Math.min((i+1)*batch,count)));});
     assert.deepEqual(await snapshot(target),before);await p.phase("commit",()=>send(k,"finish",[true],global));
     assert.equal(addr(await read(k,"owners",[BigInt(role)])),addr(target.address));assert.equal(await read(old,"frozen",[]),true);assert.deepEqual(await snapshot(old),before);assert.deepEqual(await snapshot(other),otherBefore);
     const fresh=capability("g9.migration.fresh");await p.phase("post-migration-credit",()=>send(k,"executeObserved",[d,c,encodeCall(m.abi,"applyCredit",[fresh,10n])],user));
     assert.equal(await read(role===0?target:ss,"exists",[fresh]),true);
-    rows.push({family:"migration",profile:"care-v2-fixture",cell:`${role===0?"SS":"SA"}-N${count}-B${batch}`,repeat,phases:p.phases,facts:{role,records:count,batch,checksPassed:true}});
+    rows.push({family:"migration",profile:"care-v2-fixture",cell:`${role===0?"SS":"SA"}-N${count}-B${batch}`,repeat,phases:p.phases,facts:{role,records:count,batch,copyGasLimit:migrationCopyGasLimit.toString(),checksPassed:true}});
   });
   after(async()=>{assert.equal(rows.length,117,"all predeclared fixtures must complete");await writeG9("core",rows);});
 });
