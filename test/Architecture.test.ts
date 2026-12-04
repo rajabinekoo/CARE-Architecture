@@ -8,7 +8,7 @@ import {
   parseAbiParameters,
   zeroAddress,
 } from "viem";
-import { capability, domain, selectorsOf } from "./helpers.js";
+import { capability, domain, normalizeAddress, normalizeAddresses, selectorsOf } from "./helpers.js";
 
 describe("CARE reference implementation: architectural conformance", async () => {
   const { viem } = await network.create();
@@ -34,7 +34,9 @@ describe("CARE reference implementation: architectural conformance", async () =>
       owner.account.address,
     ]);
 
+    await raA.write.admitModule([v1.address]);
     await raA.write.bind([cap, v1.address]);
+    await raB.write.admitModule([v2.address]);
     await raB.write.bind([cap, v2.address]);
     await kernel.write.registerDomain([domainA, raA.address]);
     await kernel.write.registerDomain([domainB, raB.address]);
@@ -94,7 +96,7 @@ describe("CARE reference implementation: architectural conformance", async () =>
 
     await kernel.write.registerDomain([domainA, raA.address]);
     assert.equal(
-      (await kernel.read.authorityOf([domainA])).toLowerCase(),
+      normalizeAddress(await kernel.read.authorityOf([domainA])),
       raA.address.toLowerCase(),
     );
   });
@@ -115,6 +117,7 @@ describe("CARE reference implementation: architectural conformance", async () =>
       owner.account.address,
     ]);
 
+    await ra.write.admitModule([malicious.address]);
     await ra.write.bind([cap, malicious.address]);
     await kernel.write.registerDomain([d, ra.address]);
 
@@ -146,6 +149,7 @@ describe("CARE reference implementation: architectural conformance", async () =>
       owner.account.address,
     ]);
 
+    await ra.write.admitModule([module.address]);
     await ra.write.bind([cap, module.address]);
     await kernel.write.registerDomain([d, ra.address]);
     await kernel.write.setObservationHub([hub.address]);
@@ -187,7 +191,7 @@ describe("CARE reference implementation: architectural conformance", async () =>
 
     const loupeAtDiamond = await viem.getContractAt("IDiamondLoupe", diamond.address);
     const addresses = await loupeAtDiamond.read.facetAddresses();
-    const normalizedAddresses = addresses.map((address) => address.toLowerCase());
+    const normalizedAddresses = normalizeAddresses(addresses);
 
     assert.ok(normalizedAddresses.includes(cutFacet.address.toLowerCase()));
     assert.ok(normalizedAddresses.includes(loupe.address.toLowerCase()));

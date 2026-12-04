@@ -1,11 +1,31 @@
-import type { Abi, Hash } from "viem";
+import assert from "node:assert/strict";
+import type { Abi, Hash, Hex } from "viem";
 import {
   encodeFunctionData,
+  isAddress,
+  isHex,
   keccak256,
   stringToHex,
   toFunctionSelector,
   type AbiFunction,
 } from "viem";
+
+// Hardhat may expose contract ABIs as Abi rather than literal tuples. Validate
+// decoded results at the test boundary instead of hiding unknown with casts.
+export function normalizeAddress(value: unknown): string {
+  assert.ok(typeof value === "string" && isAddress(value, { strict: false }), "Expected an EVM address");
+  return value.toLowerCase();
+}
+
+export function normalizeAddresses(value: unknown): string[] {
+  assert.ok(Array.isArray(value), "Expected an array of EVM addresses");
+  return value.map(normalizeAddress);
+}
+
+export function requireHex(value: unknown): Hex {
+  assert.ok(typeof value === "string" && isHex(value), "Expected hex-encoded ABI data");
+  return value;
+}
 
 export type Architecture =
   | "direct"

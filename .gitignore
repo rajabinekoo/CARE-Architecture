@@ -16,3 +16,5 @@ results/figures/
 
 # Python virtualenv
 .venv
+# Preliminary revision measurements (do not overwrite submitted evidence)
+results/revision-v2/

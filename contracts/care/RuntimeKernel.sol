@@ -23,6 +23,8 @@ contract RuntimeKernel {
         address indexed newAuthority
     );
 
+    event DomainDeactivated(bytes32 indexed domainId, address indexed previousAuthority);
+
     event ObservationFailure(
         bytes32 indexed domainId,
         bytes32 indexed capabilityId,
@@ -67,6 +69,15 @@ contract RuntimeKernel {
         address previous = _authorities[domainId];
         _authorities[domainId] = authority;
         emit DomainRegistered(domainId, previous, authority);
+    }
+
+    /// @notice Disable routing to a domain without deleting its authority's state.
+    function deactivateDomain(bytes32 domainId) external onlyAdministrator {
+        if (domainId == bytes32(0)) revert InvalidDomain();
+        address previous = _authorities[domainId];
+        if (previous == address(0)) revert DomainNotRegistered(domainId);
+        delete _authorities[domainId];
+        emit DomainDeactivated(domainId, previous);
     }
 
     function setObservationHub(address hub) external onlyAdministrator {

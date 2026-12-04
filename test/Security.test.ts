@@ -5,7 +5,7 @@ import {
   decodeFunctionResult,
   encodeFunctionData,
 } from "viem";
-import { capability, domain } from "./helpers.js";
+import { capability, domain, normalizeAddress } from "./helpers.js";
 
 describe("CARE reference implementation: adversarial security characterization", async () => {
   const { viem } = await network.create();
@@ -51,6 +51,7 @@ describe("CARE reference implementation: adversarial security characterization",
       },
     );
 
+    await ra.write.admitModule([module.address]);
     await assert.rejects(
       async () =>
         ra.write.bind([cap, module.address], {
@@ -133,6 +134,7 @@ describe("CARE reference implementation: adversarial security characterization",
       owner.account.address,
     ]);
 
+    await ra.write.admitModule([malicious.address]);
     await ra.write.bind([cap, malicious.address]);
     await kernel.write.registerDomain([d, ra.address]);
     await kernel.write.setObservationHub([hub.address]);
@@ -148,7 +150,7 @@ describe("CARE reference implementation: adversarial security characterization",
     });
 
     assert.equal(
-      (await kernel.read.observationHub()).toLowerCase(),
+      normalizeAddress(await kernel.read.observationHub()),
       attacker.account.address.toLowerCase(),
     );
   });
@@ -172,7 +174,9 @@ describe("CARE reference implementation: adversarial security characterization",
       owner.account.address,
     ]);
 
+    await outerRa.write.admitModule([reentrant.address]);
     await outerRa.write.bind([outerCapability, reentrant.address]);
+    await targetRa.write.admitModule([compute.address]);
     await targetRa.write.bind([targetCapability, compute.address]);
     await kernel.write.registerDomain([outerDomain, outerRa.address]);
     await kernel.write.registerDomain([targetDomain, targetRa.address]);

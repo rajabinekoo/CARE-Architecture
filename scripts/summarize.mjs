@@ -1,7 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
+const RESULTS_DIR = "results/revision-v2";
+
 const raw = JSON.parse(
-  await readFile("results/raw/benchmark-records.json", "utf8"),
+  await readFile(`${RESULTS_DIR}/raw/benchmark-records.json`, "utf8"),
 );
 
 const gas = (r) => BigInt(r.gasUsed);
@@ -151,6 +153,7 @@ const domainGrowth = domainCounts.map((domainCount) => {
   const registrations = partitionRows.filter(
     (r) => r.operation === "register-domain",
   );
+  const admissions = partitionRows.filter((r) => r.operation === "admit-module");
   const bindings = partitionRows.filter(
     (r) => r.operation === "bind-domain-capabilities",
   );
@@ -164,6 +167,7 @@ const domainGrowth = domainCounts.map((domainCount) => {
     careDomainPartitionTotalGas: sumRows(partitionRows).toString(),
     raDeploymentGas: sumRows(deployments).toString(),
     domainRegistrationGas: sumRows(registrations).toString(),
+    moduleAdmissionGas: sumRows(admissions).toString(),
     capabilityBindingGas: sumRows(bindings).toString(),
   };
 });
@@ -202,8 +206,13 @@ const evolutionSensitivity = batchSizes.map((batchSize) => {
     (r) => r.batchSize === batchSize,
   );
 
+  const careAdmission = findOne(
+    "evolution-module-admission", "care", (r) => r.batchSize === batchSize,
+  );
   return {
     batchSize,
+    careModuleAdmissionGas: careAdmission.gasUsed,
+    careAdmissionPlusReconfigurationGas: (gas(careAdmission) + gas(care)).toString(),
     deploymentGas: {
       diamondEip2535: eipDeploy.gasUsed,
       diamondCore: coreDeploy.gasUsed,
@@ -291,10 +300,10 @@ const derived = {
   concernAblation,
 };
 
-await mkdir("results/paper-data", { recursive: true });
+await mkdir(`${RESULTS_DIR}/paper-data`, { recursive: true });
 
 await writeFile(
-  "results/derived-comparisons.json",
+  `${RESULTS_DIR}/derived-comparisons.json`,
   JSON.stringify(derived, null, 2),
 );
 
@@ -321,7 +330,7 @@ const workloadCsv = [
   ),
 ];
 await writeFile(
-  "results/paper-data/workload-ladder.csv",
+  `${RESULTS_DIR}/paper-data/workload-ladder.csv`,
   workloadCsv.join("\n"),
 );
 
@@ -333,6 +342,7 @@ const domainCsv = [
     "careDispatchGas",
     "careMinusDiamond",
     "careDomainPartitionTotalGas",
+    "moduleAdmissionGas",
   ].join(","),
   ...domainGrowth.map((r) =>
     [
@@ -342,11 +352,12 @@ const domainCsv = [
       r.careDispatchGas,
       r.careMinusDiamond,
       r.careDomainPartitionTotalGas,
+      r.moduleAdmissionGas,
     ].join(","),
   ),
 ];
 await writeFile(
-  "results/paper-data/domain-growth.csv",
+  `${RESULTS_DIR}/paper-data/domain-growth.csv`,
   domainCsv.join("\n"),
 );
 
@@ -358,6 +369,8 @@ const evolutionCsv = [
     "careReconfigurationGas",
     "careVsDiamondCorePct",
     "careVsDiamondEip2535Pct",
+    "careModuleAdmissionGas",
+    "careAdmissionPlusReconfigurationGas",
   ].join(","),
   ...evolutionSensitivity.map((r) =>
     [
@@ -367,11 +380,13 @@ const evolutionCsv = [
       r.reconfigurationGas.care,
       r.careVsDiamondCorePct,
       r.careVsDiamondEip2535Pct,
+      r.careModuleAdmissionGas,
+      r.careAdmissionPlusReconfigurationGas,
     ].join(","),
   ),
 ];
 await writeFile(
-  "results/paper-data/evolution-sensitivity.csv",
+  `${RESULTS_DIR}/paper-data/evolution-sensitivity.csv`,
   evolutionCsv.join("\n"),
 );
 
@@ -398,7 +413,7 @@ const concernCsv = [
   ),
 ];
 await writeFile(
-  "results/paper-data/concern-ablation.csv",
+  `${RESULTS_DIR}/paper-data/concern-ablation.csv`,
   concernCsv.join("\n"),
 );
 
@@ -422,12 +437,12 @@ const routingCsv = [
   ),
 ];
 await writeFile(
-  "results/paper-data/routing-cardinality.csv",
+  `${RESULTS_DIR}/paper-data/routing-cardinality.csv`,
   routingCsv.join("\n"),
 );
 
 const summaryLines = [
-  "# CARE Academic Evaluation v2.1 — Generated Summary",
+  "# CARE core v2 — Preliminary Generated Summary",
   "",
   "## RQ1 — Runtime Cost",
   "",
@@ -466,11 +481,11 @@ const summaryLines = [
   "",
   "### E4 — Evolution sensitivity",
   "",
-  "| Replaced entries | EIP-2535 Diamond | DiamondCore control | CARE | CARE vs Core | CARE vs EIP-2535 |",
-  "|---:|---:|---:|---:|---:|---:|",
+  "| Replaced entries | EIP-2535 Diamond | DiamondCore control | CARE binding only | CARE vs Core (binding only) | CARE vs EIP-2535 (binding only) | CARE admission | CARE admission + binding |",
+  "|---:|---:|---:|---:|---:|---:|---:|---:|",
   ...evolutionSensitivity.map(
     (r) =>
-      `| ${r.batchSize} | ${r.reconfigurationGas.diamondEip2535} | ${r.reconfigurationGas.diamondCore} | ${r.reconfigurationGas.care} | ${r.careVsDiamondCorePct}% | ${r.careVsDiamondEip2535Pct}% |`,
+      `| ${r.batchSize} | ${r.reconfigurationGas.diamondEip2535} | ${r.reconfigurationGas.diamondCore} | ${r.reconfigurationGas.care} | ${r.careVsDiamondCorePct}% | ${r.careVsDiamondEip2535Pct}% | ${r.careModuleAdmissionGas} | ${r.careAdmissionPlusReconfigurationGas} |`,
   ),
   "",
   "## RQ4 — Independent Architectural Concerns",
@@ -491,6 +506,7 @@ const summaryLines = [
   "",
   "## Methodological interpretation",
   "",
+  "- Preliminary core-v2 results only; the baselines are not yet feature-matched. Admission and binding are separate transactions. E3 partition cost includes admissions; E4 binding-only percentages do not include admission or deployment.",
   "- `diamond-eip2535` is the practical standards-oriented baseline.",
   "- `diamond-core` is only a routing-map control used to separate mapping mutation cost from EIP-2535 management bookkeeping.",
   "- The same `BenchmarkWorkload` bytecode is used directly, as a facet, and as a CARE EM.",
@@ -499,9 +515,9 @@ const summaryLines = [
   "- Observation failure is an implementation-level failure-injection scenario, not a proof of general fault tolerance.",
 ];
 
-await writeFile("results/summary.md", summaryLines.join("\n"));
+await writeFile(`${RESULTS_DIR}/summary.md`, summaryLines.join("\n"));
 await writeFile(
-  "results/summary.json",
+  `${RESULTS_DIR}/summary.json`,
   JSON.stringify(
     {
       records: raw.length,
@@ -514,5 +530,5 @@ await writeFile(
 );
 
 console.log(
-  "Generated v2 summaries and paper-ready CSV files under results/paper-data/.",
+  `Generated preliminary core-v2 summaries under ${RESULTS_DIR}/paper-data/.`,
 );

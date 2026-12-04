@@ -1,365 +1,209 @@
-# CARE Architecture
+# CARE Architecture — reproducible research artifact
 
-**CARE (Capability-Aware Resolution Architecture)** is a research architecture for modular and upgradeable smart contract systems. It focuses on explicit architectural responsibility ownership and **domain-scoped capability resolution**, rather than treating modularity only as function-to-implementation dispatch.
+CARE (Capability-Aware Resolution Architecture) is a responsibility-oriented architecture for modular and upgradeable smart contracts. The reference implementation separates domain-scoped resolution from execution and separates ownership of application state, services and observations.
 
-This repository contains the Solidity reference implementation and the controlled empirical evaluation harness used to study CARE and compare its operational trade-offs with Direct execution and EIP-2535 Diamond.
+This is a research artifact, not a production-ready or security-certified framework.
 
-> **Research artifact:** this repository is intended for architectural research, reproducible experiments, and academic evaluation. It is not a production-ready smart contract framework and has not been presented as a security-audited deployment stack.
+## Architecture
 
-## Core Idea
+| Role | Responsibility |
+| --- | --- |
+| RK — Runtime Kernel | Stable entry point, global configuration and execution coordination |
+| RA — Resolution Authority | Domain-specific admission, capability bindings and target resolution |
+| EM — Execution Module | Application workflows executed by RK using `delegatecall` |
+| SS — Shared Architectural State | Shared datasets and their access/integrity rules |
+| SA — Shared Architectural Services | Reusable business operations and service-private state |
+| OH — Observation Hub | Authorized producers and observation records |
 
-CARE separates six architectural responsibilities:
+A client supplies a domain, capability and payload. RK resolves the active RA, obtains an admitted target and executes its code. RA does not call the EM. A delegated EM is trusted code executing in RK's context, not an isolated sandbox. Domain-level admission is independent; the same module may be admitted in more than one authority.
 
-| Component | Responsibility |
-|---|---|
-| **Runtime Kernel (RK)** | Execution coordination and request entry |
-| **Resolution Authority (RA)** | Domain-scoped capability resolution |
-| **Execution Module (EM)** | Business behavior execution |
-| **Shared Architectural State (SS)** | Architectural state management |
-| **Shared Architectural Services (SA)** | Reusable shared capability provision |
-| **Observation Hub (OH)** | Architectural observation |
+## Evaluation profiles
 
-The central execution path is conceptually:
+| Profile | Purpose |
+| --- | --- |
+| `domain-keyed` | Dispatcher and shared domain-keyed table in one contract |
+| `hierarchical-shared` | Dispatcher with a separate, shared domain-keyed registry |
+| `care-v2` | RK with independently deployed RAs |
+| `care-integrity` | Optional code-hash checking adapter; separately evaluated |
+| Direct, EIP-2535 Diamond, DiamondCore | Legacy reference/control experiments, not matched domain-governance baselines |
 
-```text
-Request
-   |
-   v
-Runtime Kernel
-   |
-   v
-Resolution Authority (domain)
-   |
-   v
-Execution Module
-```
+The matched profiles have the same application modules and common governance semantics. Hermeneia is an author-developed application adaptation; Uniswap uses the published `@uniswap/v2-core@1.0.1` Factory and Pair as upstream services. Both applications retain independent SS and OH. The Uniswap wrapper does not replace the complete upstream router or observe direct Pair calls through its application OH.
 
-Supporting architectural concerns such as shared state, shared services, and observation remain separately owned.
+## 1. Prerequisites
 
-A key distinction in CARE is that **access does not imply ownership**. For example, an Execution Module may consume architectural information or shared services without owning their architectural responsibilities.
+Use a Unix-like environment with Bash, Git, Python 3, Node.js, pnpm and Java. For the measured G10 run the versions were:
 
-## Domain-Scoped Resolution
+| Tool | Measured version |
+| --- | --- |
+| Node.js | 26.13.1 |
+| pnpm | 12.26.0 |
+| Java | OpenJDK 27.0.1.1 |
+| Hardhat | 3.9.0 |
+| Solidity | 0.8.28, Cancun compiler target, optimizer enabled (200 runs) |
+| TypeScript / Viem | 6.0.3 / 2.52.2 |
+| OpenZeppelin / Uniswap v2 core | 5.4.0 / 1.0.1 |
 
-Instead of maintaining only a global function-selector-to-module mapping, CARE resolves a capability inside a defined architectural domain.
-
-Conceptually:
-
-```text
-(domain, capability)
-        |
-        v
-Resolution Authority
-        |
-        v
-Execution Module
-```
-
-This allows multiple Resolution Authorities to manage independent capability spaces while the Runtime Kernel remains focused on execution coordination.
-
-## Repository Purpose
-
-The repository serves two related goals:
-
-1. provide a compact Solidity reference implementation of the CARE architectural concepts;
-2. provide a reproducible empirical harness for evaluating the operational cost and behavior of those concepts.
-
-The benchmark is designed to reveal **trade-offs**, not to force CARE to outperform another architecture.
-
-## Evaluation Baselines
-
-### Direct
-
-A lower-bound execution path without modular architectural dispatch.
-
-### EIP-2535 Diamond
-
-The practical modular baseline includes:
-
-- `diamondCut` and `DiamondCut` change-history events;
-- Add / Replace / Remove operations;
-- selector and facet bookkeeping;
-- `DiamondLoupeFacet` installed in every measured EIP-2535 stack;
-- fallback-based `delegatecall`.
-
-The benchmark installs the loupe before workload selectors are registered. This keeps runtime, routing-cardinality, domain-reference, and evolution measurements on the same practical Diamond feature set instead of testing loupe only in a separate conformance test.
-
-### DiamondCore
-
-`DiamondCore` is a deliberately minimal selector-to-facet routing control.
-
-It is **not** an EIP-2535 implementation. Its purpose is to separate the cost of a simple routing-map update from the additional management and bookkeeping cost of a full Diamond implementation.
-
-### CARE
-
-The CARE reference path evaluates:
-
-- Runtime Kernel dispatch;
-- domain-scoped Resolution Authority lookup;
-- Execution Module delegation;
-- Shared Architectural State access;
-- Shared Architectural Service calls;
-- Observation Hub integration.
-
-SS and SA are modeled as independent architectural concerns. SA does not depend on SS in the evaluation implementation.
-
-## Experiments
-
-The current evaluation suite contains five main experiment groups.
-
-### E1 — Workload Ladder
-
-The same benchmark business implementation is exercised through Direct, Diamond, and CARE paths.
-
-| Workload | Description |
-|---|---|
-| **W0** | Minimal computation |
-| **W1** | Operational state write |
-| **W2** | External read |
-| **W3** | External state-changing call, state write, and event |
-| **W4** | Marketplace-style ERC-20 + ERC-721 workflow |
-
-The goal is to measure how architectural dispatch overhead behaves as application work becomes more substantial.
-
-### E2 — Routing Cardinality
-
-Routing tables are evaluated with:
-
-```text
-1 / 10 / 50 / 100 entries
-```
-
-This experiment checks whether per-request dispatch cost changes as mapping cardinality grows within the evaluated range.
-
-### E3 — Domain Growth
-
-Exactly 100 total capabilities are distributed across different numbers of Resolution Authorities:
-
-```text
-1 × 100
-2 × 50
-5 × 20
-10 × 10
-20 × 5
-```
-
-This experiment separates **runtime dispatch cost** from the **one-time cost of creating finer domain partitions**.
-
-### E4 — Evolution Sensitivity
-
-Localized replacement is measured for:
-
-```text
-1 / 5 / 10 / 25 entries
-```
-
-across:
-
-- EIP-2535 Diamond;
-- DiamondCore;
-- CARE Resolution Authority.
-
-The DiamondCore control is important here because full EIP-2535 replacement performs additional selector/facet bookkeeping that a simple routing mapping does not.
-
-### E5 — Architectural Concern Ablation
-
-CARE-specific concerns are enabled incrementally:
-
-```text
-A0  RK + RA + EM
-A1  + SS read
-A2  + SA call
-A3  + SS + SA
-A4  + OH
-A5  forced OH failure
-```
-
-The final case verifies the behavior of the reference implementation when observation fails. It is intended as a controlled failure-injection scenario, not as a general proof of fault tolerance.
-
-## Measured Data
-
-The harness records data used for the paper-level evaluation, including:
-
-- transaction gas;
-- routing and reconfiguration gas;
-- domain configuration cost;
-- opcode-level execution traces where supported;
-- incremental cost of CARE architectural concerns.
-
-The evaluation does **not** interpret gas as a complete measure of performance, scalability, reliability, or security.
-
-## Requirements
-
-- **Node.js 20+**
-- **npm**
-- a Unix-like shell for `run-evaluation.sh`
-
-The experiments use Solidity `0.8.28` and a local Hardhat EVM environment.
-
-## Clone
+Obtain the TLC `tla2tools.jar` (the measured jar SHA-256 is in the evidence manifest). Use its real path in the commands below. The compiler target is not a claim that the simulated network uses the same hardfork. For exact reproduction, preserve the toolchain and the committed lockfile; do not run `npm install` or regenerate the lockfile. Install dependencies before G10, because the audit requires `node_modules/` to exist at entry.
 
 ```bash
 git clone https://github.com/rajabinekoo/CARE-Architecture.git
 cd CARE-Architecture
+# Check out the actual revision commit or release containing G1–G10.
+pnpm install --frozen-lockfile
+pnpm run check
 ```
 
-## Run the Full Evaluation
+The measured source snapshot in the delivered G10 evidence is commit `c05fe41c08bdb82a17e84949477439dcd4f2a803`. Later documentation and plotting-only commits are not the measured commit. The original bundle remains the evidence of that run. Use the actual Git repository for a new G10 run; the extracted `source/` directory alone is not a Git checkout. Never amend the frozen input hashes just to bypass a mismatch.
+
+## 2. Recommended: reproduce the complete revision (G10)
+
+Commit all intentional changes. Move downloaded patches and external archives outside the repository. `git status --porcelain` must print nothing; generated results and `.venv` are ignored. Keep all previous result folders.
 
 ```bash
-chmod +x run-evaluation.sh
-./run-evaluation.sh
+git status --porcelain
+python3 scripts/run-g10-audit.py /opt/tla2tools.jar
 ```
 
-The script installs dependencies when needed, builds the contracts, runs architectural conformance tests and benchmark experiments, and generates summarized outputs.
-
-## Manual Execution
+To additionally verify the pinned original Hermeneia archive:
 
 ```bash
-npm install
-npx hardhat build
-npx hardhat test nodejs
-node scripts/summarize.mjs
+python3 scripts/run-g10-audit.py /opt/tla2tools.jar \
+  --hermeneia-archive /absolute/path/Hermeneia-Protocol-main.zip
 ```
 
-A successful run should complete all conformance and evaluation tests and generate the result summaries.
+The runner verifies all 91 frozen G9 inputs, installs frozen dependencies, performs a clean build and type check, runs bounded TLC smoke/full checks, the 92-test regression suite, selected mutation tests, source dependency analysis, the 166-test performance suite (including 135 experimental fixtures), and G9 analysis. It checks provenance, arithmetic, frame conditions and result completeness. The final archive includes the exact selected reports, logs, source and manifest. It excludes `.env`, `.git` and `node_modules`.
 
-## Result Files
-
-The main generated artifacts are stored under `results/`.
-
-Important outputs include:
+On success, the runner prints the actual output location:
 
 ```text
-results/raw/benchmark-records.json
-results/raw/benchmark-records.csv
-results/raw/environment.json
-results/derived-comparisons.json
-results/summary.md
-
-results/paper-data/workload-ladder.csv
-results/paper-data/routing-cardinality.csv
-results/paper-data/domain-growth.csv
-results/paper-data/evolution-sensitivity.csv
-results/paper-data/concern-ablation.csv
+[G10] PASS: results/revision-v2/audit/g10-.../manifest.json
+[G10] SEND THIS ZIP: .../g10-evidence.zip
 ```
 
-The `paper-data` files provide compact datasets intended for tables, figures, and reproducible analysis.
+The manifest status must be `passed-local-reproduction`. A failed stage emits `INCOMPLETE`; inspect its manifest and log, correct the failure and rerun. Do not mix reports from different commits or failed runs. Locate archives using `find results/revision-v2/audit -name g10-evidence.zip -print`, then select the successful run explicitly (do not pick the newest file blindly).
 
+## 3. Run selected experiments separately (development)
 
-## Generate Paper Figures 6–8
+These commands are useful for diagnosis, but are not a substitute for the single-commit G10 bundle.
 
-The repository includes a small Python plotting script that reads the generated CSV files under `results/paper-data/` and produces the paper figures directly from the benchmark outputs. It intentionally generates only **Fig. 6, Fig. 7, and Fig. 8**.
+```bash
+pnpm run check
+bash scripts/run-formal-v2.sh /opt/tla2tools.jar smoke
+bash scripts/run-formal-v2.sh /opt/tla2tools.jar full
 
-The committed `.env` file contains non-secret plotting configuration:
+pnpm exec hardhat test nodejs \
+  test/Architecture.test.ts test/Security.test.ts test/CoreV2.test.ts \
+  test/ModelConformance.test.ts test/MatchedBaselines.test.ts \
+  test/BaselineDifferential.test.ts test/HermeneiaCaseStudy.test.ts \
+  test/UniswapCaseStudy.test.ts test/ArchitecturalEvolution.test.ts \
+  test/ConcernPlacement.test.ts test/SecurityUpgrade.test.ts
 
-```dotenv
-CARE_PAPER_DATA_DIR=results/paper-data
-CARE_FIGURES_DIR=results/figures
-CARE_FIGURE_DPI=300
-CARE_FIGURE_FORMATS=png,pdf
+node scripts/run-g51-mutations.mjs
+node scripts/g7-source-coupling.mjs
 ```
 
-Create a Python virtual environment and install the plotting dependency:
+For G9 alone, use Bash, a clean committed source tree and a new analysis directory. Run the entire group and take the report paths from this invocation only:
+
+```bash
+set -euo pipefail
+log=$(mktemp /tmp/care-g9.XXXXXX)
+CARE_G9=1 pnpm exec hardhat test nodejs \
+  test/LifecycleBenchmark.test.ts \
+  test/HermeneiaCaseStudy.test.ts \
+  test/UniswapCaseStudy.test.ts 2>&1 | tee "$log"
+node scripts/g9-analyze.mjs \
+  "$(awk '/^\[G9\] core:/{print $NF}' "$log")" \
+  "$(awk '/^\[G9\] hermeneia:/{print $NF}' "$log")" \
+  "$(awk '/^\[G9\] uniswap:/{print $NF}' "$log")" \
+  "$(mktemp -d results/revision-v2/performance/analysis-XXXXXX)"
+```
+
+The G9 output must contain `166 passing`. The analysis directory contains `analysis.json` and `summary.csv`. If the analyzer rejects the run, do not edit the data or skip its checks.
+
+## 4. Generate the revision figures (no blockchain rerun)
+
+All new publication figures are generated from one successful G10 evidence ZIP. The generator verifies source/evidence SHA-256 digests and checks the selected analysis provenance. It does not choose reports by timestamp or glob across historical runs. It can run independently of Node, Hardhat and Java.
+
+Install Graphviz (`dot` on PATH) with your system package manager, then create a Python environment:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-figures.txt
+python -m pip install matplotlib==3.10.8
+dot -V
+python scripts/generate-revision-figures.py /absolute/path/g10-evidence.zip \
+  --out results/revision-v2/figures
 ```
 
-Make sure the evaluation outputs already exist. If needed, regenerate them first:
+Use a new/empty output directory. The supplied figures were generated with Matplotlib 3.10.8 and Graphviz 2.42.4; rendering metadata/fonts can vary across platforms. The measured values are taken from the same manifest-selected dataset regardless of graphics engine. The generator produces:
+
+- Vector PDF (LaTeX), editable SVG and 300-dpi PNG for each figure.
+- Graphviz DOT sources for component and flow diagrams; the sequence-lane diagram uses Matplotlib.
+- `FIGURES.md` and `figure-catalog.json` with stable asset IDs, source, caption and scope.
+- `analysis.json`, `summary.csv`, `evidence-manifest.json`, and `SHA256SUMS` for provenance and verification.
+
+Copy the selected PDF assets into the manuscript's figure directory. Figure IDs (`Axx`, `Exx`) are asset names, not manuscript numbering. For example:
+
+```latex
+\includegraphics[width=\linewidth]{figures/A02-matched-baselines.pdf}
+```
+
+Statistical figures use the median of three fresh fixtures; whiskers show the observed minimum and maximum, **not** confidence intervals. G7/G8 single-trace figures are identified separately. Lifecycle break-even is an analytic calculation, not a measurement of thousands of repeated upgrades. The exact final values are in the selected G10 analysis, not the earlier G9 pilot.
+
+## 5. Output map
+
+| Path under `results/revision-v2/` | Contents |
+| --- | --- |
+| `formal/{smoke,full}-*/` | TLC model/config snapshot, metadata, logs |
+| `baselines/pilot-*/gas.json` | G5 engineering pilot (not final performance data) |
+| `baseline-validation/differential-*/differential.json` | 3,180 matched profile-operation checks |
+| `baseline-validation/mutation-*/mutations.json` | 12 selected source mutations, witnesses and logs |
+| `case-studies/*/regression.json` | Hermeneia / Uniswap application scenarios |
+| `architecture/*/evaluation.json` | Evolution, concern placement and source imports |
+| `security/*/evaluation.json` | Integrity, migration and rollback checks |
+| `performance/{core,hermeneia,uniswap}-*/measurements.json` | 135 final-run fixtures in three reports |
+| `audit/g10-*/analysis/{analysis.json,summary.csv}` | Selected final statistics and lifecycle model |
+| `audit/g10-*/manifest.json` | Run status, toolchain, selected paths and hashes |
+| `audit/g10-*/g10-evidence.zip` | Successful run's portable evidence bundle |
+| `figures/` | Generated revision figures and provenance catalog |
+
+The successful supplied G10 run records 4,746 unique G9 transaction receipts, 45 statistical groups, 396 sensitivity conditions and 1,496 feasible lifecycle grid evaluations. Smoke TLC explored 162 distinct states; full TLC explored 34,992. These are bounded configuration-model results, not a proof of all Solidity behaviors.
+
+## 6. Legacy reference evaluation
+
+`run-evaluation.sh`, `test/AcademicEvaluation.test.ts`, `scripts/summarize.mjs` and `scripts/generate-paper-figures.py` are the earlier harness. They are retained for continuity and separate reference comparisons with Direct and selector-based controls; they are not the G10 matched lifecycle protocol. Do not mix their data into the G10 charts. To run the earlier harness without modifying the frozen lockfile:
 
 ```bash
-./run-evaluation.sh
+pnpm exec hardhat test nodejs test/AcademicEvaluation.test.ts
+node scripts/summarize.mjs
+CARE_PAPER_DATA_DIR=results/revision-v2/paper-data \
+CARE_FIGURES_DIR=results/revision-v2/legacy-figures \
+  python scripts/generate-paper-figures.py
 ```
 
-Then generate the figures:
+The earlier plotting script produces the original three reference figures (runtime workload, domain growth and evolution sensitivity). The optional `legacy-reference/` folder in the delivered figure archive was regenerated separately from the original submitted v1 CSVs, with provenance and those input CSVs included. It is not produced by the new G10 figure generator. The original submitted artifact and earlier results remain historical, not G10 reproduction outputs.
 
-```bash
-python scripts/generate-paper-figures.py
-```
+## 7. Specification and evidence
 
-The script produces:
+| Stage | Documentation |
+| --- | --- |
+| G1–G2 | [Architecture specification](docs/revision/ARCHITECTURE_SPECIFICATION.md), [Mathematical model](docs/revision/MATHEMATICAL_MODEL.md) |
+| G3–G4 | [Core implementation](docs/revision/CORE_IMPLEMENTATION.md), [Formal conformance](docs/revision/FORMAL_CONFORMANCE.md) |
+| G5–G5.1 | [Matched baselines](docs/revision/MATCHED_BASELINES.md), [Baseline validation](docs/revision/BASELINE_VALIDATION.md) |
+| G6 | [Hermeneia](docs/revision/HERMENEIA_CASE_STUDY.md), [Uniswap](docs/revision/UNISWAP_CASE_STUDY.md) |
+| G7 | [Architectural evaluation](docs/revision/ARCHITECTURAL_EVALUATION.md) |
+| G8 | [Security and upgrade safety](docs/revision/SECURITY_AND_UPGRADE.md) |
+| G9 | [Performance and lifecycle](docs/revision/PERFORMANCE_LIFECYCLE.md) |
+| G10 | [Final evidence audit and verification matrix](docs/revision/FINAL_EVIDENCE_AUDIT.md), [Validation plan](docs/revision/VALIDATION_PLAN.md) |
 
-- **Fig. 6 — Runtime execution cost across the workload ladder.** It reads `workload-ladder.csv` and shows Direct, EIP-2535, DiamondCore, and CARE gas together with the absolute and relative CARE–EIP-2535 difference.
-- **Fig. 7 — Runtime and one-time costs of CARE domain partitioning.** It reads `domain-growth.csv` and contrasts stable per-request dispatch cost with the increasing one-time cost of creating finer Resolution Authority partitions.
-- **Fig. 8 — Reconfiguration gas across replacement cardinalities.** It reads `evolution-sensitivity.csv` and compares localized replacement cost for EIP-2535, DiamondCore, and CARE.
+The G10 protocol document contains historical audit notes. The successful run manifest, rather than those pre-run status notes, establishes the final reproduction result.
 
-By default, both PNG and PDF versions are written to `results/figures/`. Change `CARE_FIGURE_FORMATS`, `CARE_FIGURE_DPI`, or the input/output directories in `.env` if another publication format is required.
+## Limitations and licensing
 
-## Repository Structure
+- Local reproduction is not independent external replication. Bounded TLC, model-derived tests and selected mutations do not establish universal security or complete model-to-EVM equivalence.
+- `delegatecall` requires trusted modules; code-hash approval checks identity, not behavioral safety. The global administrator remains trusted. Ordinary OH errors are handled; resource exhaustion is not guaranteed harmless.
+- Migration experiments use a limited enumerable fixture, not a generic arbitrary-storage migrator or a complete migration of Hermeneia or Uniswap.
+- Hermeneia and Uniswap integration tests do not replace their standalone upstream test suites. Their existing licenses and provenance remain applicable. See [Hermeneia provenance](contracts/case-studies/hermeneia/PROVENANCE.json), its [AGPL license](contracts/case-studies/hermeneia/LICENSE), and the Uniswap case-study document (GPL upstream package).
+- The reference CARE code is MIT-licensed; see [LICENSE](LICENSE). Do not apply a blanket MIT label to third-party code or imply publication/license clearance before checking distribution terms.
 
-At a high level:
-
-```text
-CARE-Architecture/
-├── contracts/          Solidity implementations and evaluation contracts
-├── test/               Conformance tests and controlled experiments
-├── scripts/            Result processing, summarization, and paper-figure generation
-├── docs/               Experimental design notes
-├── formal/             TLA+ bounded model, TLC config, and formal results
-├── results/            Generated raw and derived evaluation data
-├── hardhat.config.ts
-├── package.json
-└── run-evaluation.sh
-```
-
-Generated build artifacts and local dependencies should not be committed unless explicitly required for an archival research release.
-
-## Security Analysis
-
-The repository also contains an explicit threat model and implementation-level adversarial security characterization:
-
-- `docs/THREAT_MODEL.md`
-- `docs/SECURITY_ANALYSIS.md`
-- `test/Security.test.ts`
-
-These artifacts document both enforced controls and residual risks, including the trusted-computing-base implications of `delegatecall` and the absence of generic reentrancy isolation in the current research implementation.
-
-## Machine-Checked Formal Model
-
-The repository also includes a bounded TLA+ behavioral model under [`formal/`](formal/). The model is checked with TLC against selected architectural invariants covering authorization, domain-scoped resolution, localized reconfiguration, valid execution targets, Observation Hub failure isolation, and domain/authority registration consistency.
-
-The checked-in formal artifacts include the final successful TLC output and a preserved counterexample from an earlier model version that exposed a domain/authority conformance gap. The Solidity registration path and its regression tests were subsequently aligned with the strengthened model constraint. See [`formal/README.md`](formal/README.md) for bounds, invariants, reproduction steps, and interpretation limits.
-
-## Interpretation
-
-CARE does not claim that explicit architectural separation is free.
-
-The evaluation is designed to answer questions such as:
-
-- What runtime cost is introduced by domain-scoped capability resolution?
-- Does that cost change as routing tables or architectural domains grow?
-- How does localized reconfiguration compare with selector-based modular routing?
-- What incremental cost is introduced by SS, SA, and OH?
-- Which observed costs come from architectural routing, and which come from EIP-2535 bookkeeping?
-
-A scientifically useful result may show that CARE introduces additional runtime gas while providing a different responsibility and evolution structure. The repository therefore reports both costs and benefits rather than selecting only favorable measurements.
-
-## Scope and Limitations
-
-This repository should not be used to claim:
-
-- universal superiority of CARE over Diamond or Proxy architectures;
-- complete formal verification of the Solidity implementation;
-- production-grade security;
-- universal runtime scalability;
-- fault tolerance under arbitrary failures;
-- lower gas cost for every workload.
-
-The formal CARE model and the Solidity evaluation answer different questions. The formal model defines architectural structure and supports deductive reasoning about structural properties, while this repository measures selected operational effects of one EVM implementation.
-
-## Academic Use
-
-The repository is intended to support reproducibility of the CARE research and its quantitative evaluation.
-
-If you build on this artifact, please preserve the distinction between:
-
-1. architectural properties derived from the CARE model;
-2. qualitative architectural implications;
-3. empirical observations from this specific Solidity/EVM implementation.
-
-Citation information for the associated CARE paper can be added here after publication.
-
-## License
-
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+Use the citation metadata in [CITATION.cff](CITATION.cff), and cite the exact released artifact version/DOI when available. Do not cite this README as a new DOI or claim that the manuscript has been accepted.
