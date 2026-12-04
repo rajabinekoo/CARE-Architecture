@@ -1,0 +1,29 @@
+{
+  "upstream": "Hermeneia-Protocol-main.zip (author-supplied snapshot)",
+  "commitFromZipComment": "5ccc86316bbb5cb053eb30378890692c1795398d",
+  "archiveSHA256": "c8b039feaf54953b16528d642aeb5c9c15216f3d1f57dc9f24a97442c0609832",
+  "license": "AGPL-3.0",
+  "upstreamSourceSHA256": {
+    "contracts/ArchitecturalLink.sol": "cd5bd5a32be18796a6ad64126d354b4bebc338dd1dc1c7a5c9a89987e1d98b1e",
+    "contracts/interfaces/ICollection.sol": "69885eb64190f77bdd662ccea8376a9458a9c6226ab8102197a29fc3851ec755",
+    "contracts/libraries/EIP712Lib.sol": "7ba5591b5cd1f753f54784ab5a8e7e9e9bd34f99c091d2f8a213de50ddf6731d",
+    "contracts/libraries/MarketplaceVoucherLib.sol": "39b71606a0553e2146d647e6039fcb2afb1c423e717f01937c1e67cd36696e2c",
+    "contracts/libraries/CollectionMintAuthorizationLib.sol": "9924d232b812179113df79cea03e6b0f16d82a8624e6d8636036f9582f6f263a",
+    "contracts/services/Collection.sol": "9d754bd2173ef74ee2f9e10734be98e5cc094ab77df22084465e0ce8e956a476",
+    "contracts/modules/CollectionFactory.sol": "0b767b66552d820515baea425927a97028370fa368cede962f4f8b5e47c7fd25",
+    "contracts/modules/CollectionMinting.sol": "fe484d2cbc7a0dca9b0872e4fca5e960684984c275311e1328c75e75493e100d",
+    "contracts/modules/Marketplace.sol": "376d8040c0850d04b183cebd8ec49fb5a57fa3b9d0cf3dca9c7048d8dd2b8ceb",
+    "contracts/libraries/ObservationHub.sol": "ae3ddcc803a581e2685f3e388970a3325e53ba7c60e576b3cd111d06a289b495",
+    "contracts/libraries/RuntimeKernelStorageLib.sol": "28fbfcad4bce56fcaf80b200612c576a1d35c6e28bf1555c084415b193cbb83e",
+    "contracts/libraries/RuntimeKernelStorageManagement.sol": "ceeee581d222b36d27d24773e5d58323004a31cfdd6928608cd1ad3fa2d09fb9",
+    "contracts/RuntimeKernel.sol": "dc73f9415a6f8922742a6934631b52e03bd20c492b78bb24c55d96afbee60b1a",
+    "contracts/ResolutionAuthority.sol": "8036d87cdab112d3abbb92111ee157e799e38da84b4ce9cb8cf667c50328130e",
+    "test/Marketplace.BusinessScenarios.ts": "228bacf4472f509c23dde36a49a6038f45bf1c1f8900a86d43bce52ef28dff01",
+    "test/CollectionFactory.Collection.ts": "46a2923963f4543b0666e3b6fc5f971878faabd3d6befd5bf67cdb1a05b66b2e",
+    "LICENSE": "6787cce53a08b3e653a2a249052e2e5cd49bc0aaac56929e9be683d32bbdd4ed",
+    "package.json": "925e385a06f056dfa61a07c72f54b712e3dc0445a1b855c29053ca4daba7dcad",
+    "pnpm-lock.yaml": "c5de08b13e1bd03fe52d63d3914946cb097e8552bdc738ec571815bbcff44d19",
+    "hardhat.config.ts": "de93a41f63280466a6df9f91a8648e34628d944b128b40170498235afa050333"
+  },
+  "scope": "Derived implementation and selected ported regression scenarios; original suite not executed in this environment."
+}

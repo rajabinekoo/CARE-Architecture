@@ -102,3 +102,7 @@ For each equivalent profile and workload, calculate setup cost plus the sum of i
 ## 7. Immediate next action
 
 Derive a mathematical model from the specification (G2). Freeze the model's domains, roles, permissions, states, transitions and scope of claims before changing contracts. In G3, implement only the agreed core transitions first; optional integrity and application-specific migration policies remain distinct. Update formal and executable checks together when their common contract changes.
+
+### G6 staged application gate
+
+G6a introduces the Hermeneia-derived full six-role realization and the matched routing controls, with selected business regression tests. See [Hermeneia case study](HERMENEIA_CASE_STUDY.md). SS and OH are physical independent contracts; the stateful profiles keep both for fair routing comparisons. The original upstream suite, G6a execution evidence and G6b independent pinned subsystem remain explicit requirements; the G6 gate is not closed solely by G6a.

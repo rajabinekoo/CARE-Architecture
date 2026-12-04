@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
+    "@openzeppelin/contracts": "5.4.0",
     "@types/node": "22.19.21",
     "hardhat": "3.9.0",
     "typescript": "6.0.3",
