@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { network } from "hardhat";
+import { decodeFunctionResult, decodeAbiParameters, encodeAbiParameters, keccak256, stringToHex, padHex, type Abi, type Address, type Hash, type Hex } from "viem";
+import { capability, domain, encodeCall, normalizeAddress as addr, requireHex } from "./helpers.js";
+
+// Deploy the published 0.5.16 artifacts, not reimplemented AMM contracts.
+const require = createRequire(import.meta.url);
+const upstream = "@uniswap/v2-core";
+const profiles = ["domain-keyed", "hierarchical-shared", "care-v2"] as const;
+type Profile = typeof profiles[number];
+type Contract = { address: Address; abi: Abi };
+type Call = { target: Contract; name: string; args: readonly unknown[] };
+const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+const upstreamHashes: Record<string, string> = {};
+function packageFile(path: string) {
+  const data = readFileSync(require.resolve(`${upstream}/${path}`));
+  upstreamHashes[path] = sha(data); return data;
+}
+function bytecode(value: unknown): Hex {
+  assert.equal(typeof value, "string");
+  assert.ok(typeof value === "string" && value.length > 0);
+  return requireHex(value.startsWith("0x") ? value : `0x${value}`);
+}
+function artifact(name: string) {
+  const obj = JSON.parse(packageFile(`build/${name}.json`).toString("utf8"));
+  assert.ok(Array.isArray(obj.abi));
+  return { abi: obj.abi as Abi, creation: bytecode(obj.evm.bytecode.object), runtime: bytecode(obj.evm.deployedBytecode.object),
+    compiler: JSON.parse(obj.metadata).compiler.version as string };
+}
+const packageMeta = JSON.parse(packageFile("package.json").toString("utf8"));
+assert.equal(packageMeta.version, "1.0.1");
+for (const path of ["contracts/UniswapV2Factory.sol", "contracts/UniswapV2Pair.sol", "contracts/UniswapV2ERC20.sol"]) packageFile(path);
+const factoryArtifact = artifact("UniswapV2Factory");
+const pairArtifact = artifact("UniswapV2Pair");
+assert.ok(factoryArtifact.compiler.startsWith("0.5.16"));
+assert.ok(pairArtifact.compiler.startsWith("0.5.16"));
+function address(value: unknown): Address { return `0x${addr(value).slice(2)}`; }
+function integer(value: unknown): bigint { assert.equal(typeof value, "bigint"); assert.ok(typeof value === "bigint"); return value; }
+function tuple(value: unknown, length: number): unknown[] { assert.ok(Array.isArray(value) && value.length === length); return value; }
+const ds = { pools: domain("uniswap.pools"), liquidity: domain("uniswap.liquidity"), swap: domain("uniswap.swap") };
+const cs = { register: capability("uniswap.register"), add: capability("uniswap.add"), remove: capability("uniswap.remove"), swap: capability("uniswap.swap") };
+const scenarios = ["U01-pool-and-liquidity", "U02-swap-upgrade", "U03-rollback", "U04-observation-and-direct-core"];
+const completed: { profile: Profile; scenario: string; facts: Record<string, unknown> }[] = [];
+const receipts: { profile: Profile; operation: string; txHash: Hash; gasUsed: string }[] = [];
+const digest = (s: string) => keccak256(stringToHex(s));
+// Independent integer oracle for the fee-adjusted exact-input operation.
+const quote = (input: bigint, rin: bigint, rout: bigint) => (997n * input * rout) / (1000n * rin + 997n * input);
+
+describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
+  const { viem } = await network.create();
+  const client = await viem.getPublicClient();
+  const [global, poolAdmin, liquidityAdmin, swapAdmin, lp, trader, outsider, ohAdmin] = await viem.getWalletClients();
+  type Actor = typeof global;
+  type Receipt = Awaited<ReturnType<typeof client.waitForTransactionReceipt>>;
+  const call = (target: Contract, name: string, ...args: unknown[]): Call => ({target, name, args});
+  async function send(c: Call, actor: Actor): Promise<Receipt> {
+    const hash = await actor.sendTransaction({ account: actor.account, chain: actor.chain, to: c.target.address, data: encodeCall(c.target.abi,c.name,c.args) });
+    const r = await client.waitForTransactionReceipt({ hash }); assert.equal(r.status, "success"); return r;
+  }
+  async function read(c: Call, actor: Actor = lp) {
+    const r = await client.call({ account: actor.account.address, to: c.target.address, data: encodeCall(c.target.abi,c.name,c.args) });
+    return decodeFunctionResult({abi:c.target.abi,functionName:c.name,data:requireHex(r.data)});
+  }
+  async function reject(c: Call, actor: Actor, pattern: RegExp, extra: Abi = []) {
+    await assert.rejects(() => client.simulateContract({ address:c.target.address, abi:[...c.target.abi,...extra], functionName:c.name,args:c.args,account:actor.account.address }),pattern);
+  }
+  function record(profile: Profile, operation: string, r: Receipt) { receipts.push({profile,operation,txHash:r.transactionHash,gasUsed:r.gasUsed.toString()}); }
+  function observed(r: Receipt, hub: Contract, d: Hex, cap: Hex, actor: Address, result: Hex, entry: Address) {
+    const logs = r.logs.filter(l => addr(l.address) === addr(hub.address) && l.topics[0] === digest("ArchitecturalObservation(bytes32,bytes32,address,bytes32,address)"));
+    assert.equal(logs.length,1);
+    assert.equal(logs[0].topics[1],d); assert.equal(logs[0].topics[2],cap);
+    assert.equal(logs[0].topics[3]?.toLowerCase(),padHex(actor,{size:32}).toLowerCase());
+    const [hash, emitter] = decodeAbiParameters([{type:"bytes32"},{type:"address"}],logs[0].data);
+    assert.equal(hash,keccak256(result)); assert.equal(addr(emitter),addr(entry));
+  }
+  const balance = async (token: Contract, who: Address) => integer(await read(call(token,"balanceOf",who)));
+  const allowance = async (token: Contract, owner: Address, spender: Address) => integer(await read(call(token,"allowance",owner,spender)));
+  async function reserves(pair: Contract): Promise<[bigint,bigint]> {
+    const r = tuple(await read(call(pair,"getReserves")),3); return [integer(r[0]),integer(r[1])];
+  }
+  async function verifyCode(c: Contract, expected: Hex) { assert.equal(keccak256(requireHex(await client.getCode({address:c.address}))),keccak256(expected)); }
+  async function fixture(profile: Profile) {
+    const admin = global.account.address;
+    const factoryHash = await global.deployContract({ account:global.account,chain:global.chain,abi:factoryArtifact.abi,bytecode:factoryArtifact.creation,args:[admin] });
+    const deployment = await client.waitForTransactionReceipt({hash:factoryHash});
+    assert.equal(deployment.status,"success"); assert.ok(deployment.contractAddress);
+    const factory: Contract = {address:deployment.contractAddress,abi:factoryArtifact.abi};
+    await verifyCode(factory,factoryArtifact.runtime);
+    assert.equal(addr(await read(call(factory,"feeTo"))),addr("0x0000000000000000000000000000000000000000"));
+    let entry: Contract, registry: Contract;
+    const ras = new Map<Hex,Contract>();
+    if(profile === "care-v2") { entry=await viem.deployContract("RuntimeKernel",[admin]);registry=entry;
+      for(const [d,a] of [[ds.pools,poolAdmin],[ds.liquidity,liquidityAdmin],[ds.swap,swapAdmin]] as const) ras.set(d,await viem.deployContract("ResolutionAuthority",[d,a.account.address]));
+    } else if(profile === "domain-keyed") {entry=await viem.deployContract("DomainKeyedRegistry",[admin]);registry=entry;}
+    else {registry=await viem.deployContract("SharedDomainRegistry",[admin]);entry=await viem.deployContract("HierarchicalRouter",[admin,registry.address]);}
+    const state=await viem.deployContract("UniswapStudyState",[entry.address,factory.address]);
+    const hub=await viem.deployContract("ObservationHub",[ohAdmin.account.address]);
+    const pools=await viem.deployContract("UniswapPoolModule",[state.address]);
+    const liquidity=await viem.deployContract("UniswapLiquidityModule",[state.address]);
+    const swaps=await viem.deployContract("UniswapSwapModule",[state.address]);
+    const local=(d:Hex,name:string,...args:unknown[])=>{const ra=ras.get(d); return ra ? call(ra,name,...args):call(registry,name,d,...args);};
+    for(const [d,a,m,caps] of [[ds.pools,poolAdmin,pools,[cs.register]],[ds.liquidity,liquidityAdmin,liquidity,[cs.add,cs.remove]],[ds.swap,swapAdmin,swaps,[cs.swap]]] as const){
+      await send(call(registry,"registerDomain",d,ras.get(d)?.address??a.account.address),global);
+      await send(local(d,"admitModule",m.address),a); await send(local(d,"bindBatch",caps,caps.map(()=>m.address)),a);
+    }
+    await send(call(hub,"setEmitter",entry.address,true),ohAdmin); await send(call(entry,"setObservationHub",hub.address),global);
+    const a=await viem.deployContract("UniswapStudyToken"),b=await viem.deployContract("UniswapStudyToken");
+    const token0=BigInt(a.address)<BigInt(b.address)?a:b,token1=token0===a?b:a;
+    const deadline=(await client.getBlock()).timestamp+3600n;
+    const route=(d:Hex,cap:Hex,m:Contract,name:string,...args:unknown[])=>call(entry,"executeObserved",d,cap,encodeCall(m.abi,name,args));
+    const register=route(ds.pools,cs.register,pools,"registerPool",token0.address,token1.address,deadline);
+    async function create(adopt=false) {
+      if(adopt) await send(call(factory,"createPair",token0.address,token1.address),outsider);
+      const tx=await send(register,lp);
+      const pair: Contract={address:address(await read(call(factory,"getPair",token0.address,token1.address))),abi:pairArtifact.abi};
+      await verifyCode(pair,pairArtifact.runtime);
+      assert.equal(addr(await read(call(state,"poolOf",token1.address,token0.address))),addr(pair.address));
+      assert.equal(await read(call(state,"registered",pair.address)),true);
+      observed(tx,hub,ds.pools,cs.register,lp.account.address,encodeAbiParameters([{type:"address"}],[pair.address]),entry.address);
+      return pair;
+    }
+    async function fund(who:Actor, amount=3_000_000n){for(const token of [token0,token1]){await send(call(token,"mint",who.account.address,amount),global);await send(call(token,"approve",entry.address,amount),who);}}
+    const add=(x=1_000_000n,y=1_000_000n,min=0n)=>route(ds.liquidity,cs.add,liquidity,"addLiquidity",token0.address,token1.address,x,y,min,deadline);
+    const remove=(shares:bigint,min0=0n,min1=0n)=>route(ds.liquidity,cs.remove,liquidity,"removeLiquidity",token0.address,token1.address,shares,min0,min1,deadline);
+    const swap=(input:bigint,min:bigint,reverse=false,m:Contract=swaps)=>route(ds.swap,cs.swap,m,"swapExactInput",reverse?token1.address:token0.address,reverse?token0.address:token1.address,input,min,deadline);
+    async function seeded(){const pair=await create();await fund(lp);await send(add(),lp);await fund(trader);return pair;}
+    return {entry,registry,ras,state,hub,factory,pools,liquidity,swaps,token0,token1,deadline,local,route,register,create,fund,add,remove,swap,seeded};
+  }
+  for(const profile of profiles){
+    it(`${profile}: U01 upstream pool registration, mint and burn`,async()=>{
+      const f=await fixture(profile);const p=await f.create(true); // adoption of a permissionlessly created upstream pair
+      assert.equal(await read(call(f.state,"poolCount")),1n);
+      await reject(call(f.state,"register",f.token0.address,f.token1.address,p.address),global,/UnauthorizedWriter/);
+      await reject(f.register,lp,/InvalidPair/,f.state.abi);
+      await reject(call(f.pools,"registerPool",f.token0.address,f.token1.address,f.deadline),lp,/WrongEntry/);
+      await f.fund(lp);const minted=await send(f.add(1_000_000n,1_000_000n,999_000n),lp); record(profile,"add-liquidity",minted);
+      observed(minted,f.hub,ds.liquidity,cs.add,lp.account.address,encodeAbiParameters([{type:"uint256"}],[999_000n]),f.entry.address);
+      assert.deepEqual(await reserves(p),[1_000_000n,1_000_000n]);
+      assert.equal(await balance(p,lp.account.address),999_000n);assert.equal(await read(call(p,"totalSupply")),1_000_000n);
+      await send(call(p,"approve",f.entry.address,100_000n),lp);
+      const burned=await send(f.remove(100_000n,100_000n,100_000n),lp);record(profile,"remove-liquidity",burned);
+      observed(burned,f.hub,ds.liquidity,cs.remove,lp.account.address,encodeAbiParameters([{type:"uint256"},{type:"uint256"}],[100_000n,100_000n]),f.entry.address);
+      assert.deepEqual(await reserves(p),[900_000n,900_000n]);assert.equal(await balance(p,lp.account.address),899_000n);
+      assert.equal(await read(call(p,"totalSupply")),900_000n);
+      completed.push({profile,scenario:scenarios[0],facts:{adopted:true,registryCount:1,minted:"999000",burned:"100000",reserves:["900000","900000"],lpBalance:"899000"}});
+    });
+    it(`${profile}: U02 fee-adjusted swaps, stable approval and compatible module upgrade`,async()=>{
+      const f=await fixture(profile);const p=await f.seeded();
+      const run=async(reverse:boolean,module:Contract)=>{
+        const [r0,r1]=await reserves(p),rin=reverse?r1:r0,rout=reverse?r0:r1,expected=quote(10_000n,rin,rout);
+        const input=reverse?f.token1:f.token0,output=reverse?f.token0:f.token1;
+        const beforeIn=await balance(input,trader.account.address),beforeOut=await balance(output,trader.account.address);
+        await reject(f.swap(10_000n,expected+1n,reverse,module),trader,/Slippage/,module.abi);
+        const tx=await send(f.swap(10_000n,expected,reverse,module),trader);record(profile,reverse?"swap-v2":"swap-v1",tx);
+        assert.equal(await balance(input,trader.account.address),beforeIn-10_000n);assert.equal(await balance(output,trader.account.address),beforeOut+expected);
+        const after=await reserves(p); assert.deepEqual(after,reverse?[r0-expected,r1+10_000n]:[r0+10_000n,r1-expected]);
+        assert.ok(after[0]*after[1]>=r0*r1); assert.ok((rin*1000n+997n*10_000n)*(rout-expected)>=rin*rout*1000n);
+        observed(tx,f.hub,ds.swap,cs.swap,trader.account.address,encodeAbiParameters([{type:"uint256"}],[expected]),f.entry.address);
+        assert.ok(tx.logs.some(l=>addr(l.address)===addr(p.address)&&l.topics[0]===digest("Swap(address,uint256,uint256,uint256,uint256,address)")));
+        return expected;
+      };
+      const out1=await run(false,f.swaps);
+      const v2=await viem.deployContract("UniswapSwapModuleV2",[f.state.address]);
+      // Same input and unchanged reserves: compare simulated old/new execution before further trades.
+      const probe=f.swap(10_000n,0n,false,f.swaps);
+      const expectedProbe=requireHex(await read(probe,trader));
+      const before={r:await reserves(p),lp:await balance(p,lp.account.address),a0:await allowance(f.token0,trader.account.address,f.entry.address),a1:await allowance(f.token1,trader.account.address,f.entry.address),count:await read(call(f.state,"poolCount"))};
+      await reject(f.local(ds.swap,"admitModule",v2.address),poolAdmin,/Unauthorized/);
+      record(profile,"swap-admission",await send(f.local(ds.swap,"admitModule",v2.address),swapAdmin));
+      record(profile,"swap-replacement",await send(f.local(ds.swap,"bind",cs.swap,v2.address),swapAdmin));
+      assert.deepEqual({r:await reserves(p),lp:await balance(p,lp.account.address),a0:await allowance(f.token0,trader.account.address,f.entry.address),a1:await allowance(f.token1,trader.account.address,f.entry.address),count:await read(call(f.state,"poolCount"))},before);
+      assert.equal(requireHex(await read(f.swap(10_000n,0n,false,v2),trader)),expectedProbe);
+      assert.equal(addr(await read(f.local(ds.liquidity,"moduleOf",cs.add))),addr(f.liquidity.address));
+      assert.equal(addr(await read(f.local(ds.pools,"moduleOf",cs.register))),addr(f.pools.address));
+      const out2=await run(true,v2);await verifyCode(p,pairArtifact.runtime);
+      completed.push({profile,scenario:scenarios[1],facts:{out1:out1.toString(),out2:out2.toString(),reserves:(await reserves(p)).map(String),upgradePreservedState:true,sameStateSameInputExecution:true,unrelatedBindingsPreserved:true}});
+    });
+    it(`${profile}: U03 mined second-token failure and late slippage roll back`,async()=>{
+      const f=await fixture(profile);const p=await f.create();const h=await viem.deployContract("G4CallHarness");
+      const attempt=async(c:Call)=>{const hash=await h.write.attempt([c.target.address,encodeCall(c.target.abi,c.name,c.args)],{account:outsider.account,gas:3_000_000n});const r=await client.waitForTransactionReceipt({hash});assert.equal(r.status,"success");return r;};
+      for(const token of [f.token0,f.token1])await send(call(token,"mint",h.address,1_000_000n),global);
+      await attempt(call(f.token0,"approve",f.entry.address,1_000_000n));assert.equal(await h.read.lastSucceeded(),true);
+      const snapshot=async()=>({r:await reserves(p),supply:await read(call(p,"totalSupply")),lp:await balance(p,h.address),b0:await balance(f.token0,h.address),b1:await balance(f.token1,h.address),p0:await balance(f.token0,p.address),p1:await balance(f.token1,p.address),a0:await allowance(f.token0,h.address,f.entry.address),a1:await allowance(f.token1,h.address,f.entry.address),count:await read(call(f.state,"poolCount"))});
+      const before=await snapshot(),failed=await attempt(f.add());assert.equal(await h.read.lastSucceeded(),false);
+      assert.equal(requireHex(await h.read.lastResult()).slice(0,10),digest("ERC20InsufficientAllowance(address,uint256,uint256)").slice(0,10));
+      assert.deepEqual(await snapshot(),before);
+      const noLogs=(r:Receipt)=>assert.ok(r.logs.every(l=>![p.address,f.token0.address,f.token1.address,f.hub.address,f.state.address].map(addr).includes(addr(l.address))));noLogs(failed);
+      await attempt(call(f.token1,"approve",f.entry.address,1_000_000n));assert.equal(await h.read.lastSucceeded(),true);
+      const beforeLate=await snapshot(),late=await attempt(f.add(1_000_000n,1_000_000n,1_000_000n));assert.equal(await h.read.lastSucceeded(),false);
+      assert.equal(requireHex(await h.read.lastResult()).slice(0,10),digest("Slippage()").slice(0,10)); assert.deepEqual(await snapshot(),beforeLate);noLogs(late);
+      await attempt(f.add());assert.equal(await h.read.lastSucceeded(),true);assert.deepEqual(await reserves(p),[1_000_000n,1_000_000n]);assert.equal(await balance(p,h.address),999_000n);
+      completed.push({profile,scenario:scenarios[2],facts:{secondTransferRollback:true,lateSlippageRollback:true,logsRollback:true,retrySucceeded:true}});
+    });
+    it(`${profile}: U04 independent OH and direct upstream swap boundary`,async()=>{
+      const f=await fixture(profile);const p=await f.seeded();
+      await reject(call(f.hub,"record",ds.swap,cs.swap,trader.account.address,digest("spoof")),outsider,/UnauthorizedEmitter/);
+      const next=await viem.deployContract("ObservationHub",[ohAdmin.account.address]);await send(call(next,"setEmitter",f.entry.address,true),ohAdmin);
+      await reject(call(f.entry,"setObservationHub",next.address),swapAdmin,/Unauthorized/);
+      await send(call(f.entry,"setObservationHub",next.address),global);
+      const first=quote(10_000n,1_000_000n,1_000_000n);const routed=await send(f.swap(10_000n,first),trader);
+      observed(routed,next,ds.swap,cs.swap,trader.account.address,encodeAbiParameters([{type:"uint256"}],[first]),f.entry.address);
+      assert.ok(routed.logs.every(l=>addr(l.address)!==addr(f.hub.address)));
+      await send(call(next,"setForceFailure",true),ohAdmin);
+      const [r0,r1]=await reserves(p),expected=quote(10_000n,r0,r1);const failedObs=await send(f.swap(10_000n,expected),trader);
+      assert.deepEqual(await reserves(p),[r0+10_000n,r1-expected]);assert.ok(failedObs.logs.some(l=>addr(l.address)===addr(f.entry.address)&&l.topics[0]===digest("ObservationFailure(bytes32,bytes32,address)")));
+      assert.ok(failedObs.logs.every(l=>addr(l.address)!==addr(next.address)));
+      // Direct native core path remains public and emits native logs, not application OH logs.
+      const [x,y]=await reserves(p),out=quote(10_000n,x,y);
+      await reject(call(p,"swap",0n,out,trader.account.address,"0x"),trader,/INSUFFICIENT_INPUT_AMOUNT/);
+      await send(call(f.token0,"transfer",p.address,10_000n),trader);
+      const direct=await send(call(p,"swap",0n,out,trader.account.address,"0x"),trader);
+      assert.deepEqual(await reserves(p),[x+10_000n,y-out]);
+      assert.ok(direct.logs.some(l=>addr(l.address)===addr(p.address)&&l.topics[0]===digest("Swap(address,uint256,uint256,uint256,uint256,address)")));
+      assert.ok(direct.logs.every(l=>![f.hub.address,next.address].map(addr).includes(addr(l.address))));
+      assert.equal(await read(call(f.state,"poolCount")),1n);
+      completed.push({profile,scenario:scenarios[3],facts:{replacement:true,ordinaryFailureNonFatal:true,directCoreNativeEventsOnly:true,directSwapOutput:out.toString(),reserves:(await reserves(p)).map(String)}});
+    });
+  }
+  after(async()=>{
+    if(completed.length!==profiles.length*scenarios.length)return;
+    for(const scenario of scenarios){const rows=completed.filter(r=>r.scenario===scenario);assert.equal(rows.length,3);assert.equal(new Set(rows.map(r=>r.profile)).size,3);assert.deepEqual(rows[1].facts,rows[0].facts);assert.deepEqual(rows[2].facts,rows[0].facts);}
+    async function files(dir:string):Promise<string[]>{const children=await readdir(dir,{withFileTypes:true});return(await Promise.all(children.map(c=>c.isDirectory()?files(`${dir}/${c.name}`):[`${dir}/${c.name}`]))).flat();}
+    const paths=[...await files("contracts/case-studies/uniswap"),...await files("contracts/care"),...await files("contracts/baselines"),"contracts/test/G4Probes.sol","test/UniswapCaseStudy.test.ts","test/helpers.ts","hardhat.config.ts","package.json","pnpm-lock.yaml"].sort();
+    const sha256=Object.fromEntries(await Promise.all(paths.map(async p=>[p,sha(await readFile(p))])));
+    const git=(args:string[])=>{try{return execFileSync("git",args,{encoding:"utf8"}).trim();}catch{return null;}};
+    const root="results/revision-v2/case-studies";await mkdir(root,{recursive:true});const out=await mkdtemp(`${root}/uniswap-`);
+    await writeFile(`${out}/regression.json`,JSON.stringify({status:"application-regression-not-final-benchmark",upstream:{package:upstream,version:packageMeta.version,license:packageMeta.license,compiler:factoryArtifact.compiler,sha256:upstreamHashes,factoryRuntimeHash:keccak256(factoryArtifact.runtime),pairRuntimeHash:keccak256(pairArtifact.runtime)},gitCommit:git(["rev-parse","HEAD"]),gitStatus:git(["status","--porcelain"]),node:process.version,completed,receipts,sha256},null,2)+"\n");
+    console.log(`[G6b] ${completed.length} matched application scenario checks; evidence: ${out}/regression.json`);
+  });
+});

@@ -106,3 +106,5 @@ Derive a mathematical model from the specification (G2). Freeze the model's doma
 ### G6 staged application gate
 
 G6a introduces the Hermeneia-derived full six-role realization and the matched routing controls, with selected business regression tests. See [Hermeneia case study](HERMENEIA_CASE_STUDY.md). SS and OH are physical independent contracts; the stateful profiles keep both for fair routing comparisons. The original upstream suite, G6a execution evidence and G6b independent pinned subsystem remain explicit requirements; the G6 gate is not closed solely by G6a.
+
+G6b adds an independent pinned Uniswap v2 upstream-core integration; see [Uniswap case study](UNISWAP_CASE_STUDY.md). It deploys published Factory/Pair bytecode and compares runtime hashes rather than replacing the upstream implementation. All matched profiles retain independent SS and OH, with explicit native direct-call observation boundaries. U01–U04 cover liquidity, swaps, compatible workflow upgrades, atomic failure and observation. The gate requires actual successful execution and evidence audit; the upstream test suite remains separately scoped.
