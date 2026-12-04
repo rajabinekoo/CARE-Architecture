@@ -6,6 +6,10 @@ This repository contains the Solidity reference implementation and the controlle
 
 > **Research artifact:** this repository is intended for architectural research, reproducible experiments, and academic evaluation. It is not a production-ready smart contract framework and has not been presented as a security-audited deployment stack.
 
+## Second-revision engineering branch (core v2)
+
+See [G3 implementation notes](docs/revision/CORE_IMPLEMENTATION.md) for the updated administrative API, targeted tests and pending verification gates. Local module admission is now required before binding. The published v1 results remain unchanged under `results/`; new preliminary runs write to `results/revision-v2/`. Do not interpret new core-v2 benchmark data as the final matched-baseline evaluation.
+
 ## Core Idea
 
 CARE separates six architectural responsibilities:

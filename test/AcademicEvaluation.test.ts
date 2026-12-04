@@ -12,6 +12,8 @@ import {
 import {
   capability,
   domain,
+  normalizeAddress,
+  normalizeAddresses,
   selectorsOf,
   syntheticCapability,
   syntheticSelector,
@@ -20,12 +22,13 @@ import {
   type BenchmarkRecord,
 } from "./helpers.js";
 
-const RESULTS_DIR = "results/raw";
-const BENCHMARK_VERSION = "2.1.0";
+const RESULTS_DIR = "results/revision-v2/raw";
+const BENCHMARK_VERSION = "3.0.0-core-v2";
 const records: BenchmarkRecord[] = [];
 
 const metadata: Record<string, unknown> = {
   benchmarkVersion: BENCHMARK_VERSION,
+  careProfile: "v2-base: local admission, reference-counted binding, duplicate rejection",
   compiler: "solc 0.8.28",
   optimizer: { enabled: true, runs: 200 },
   evmVersion: "cancun",
@@ -59,7 +62,9 @@ const seller = accounts[1];
 const buyer = accounts[2];
 
 async function receipt(hash: Hash) {
-  return publicClient.waitForTransactionReceipt({ hash });
+  const result = await publicClient.waitForTransactionReceipt({ hash });
+  assert.equal(result.status, "success", `Transaction ${hash} reverted`);
+  return result;
 }
 
 async function recordTx(input: {
@@ -157,9 +162,7 @@ async function deployEip2535Base() {
   await receipt(await installFacet(diamond.address, loupeFacet, 0));
 
   const loupe = await viem.getContractAt("IDiamondLoupe", diamond.address);
-  const facetAddresses = (await loupe.read.facetAddresses()).map((address) =>
-    address.toLowerCase(),
-  );
+  const facetAddresses = normalizeAddresses(await loupe.read.facetAddresses());
 
   assert.ok(
     facetAddresses.includes(cutFacet.address.toLowerCase()),
@@ -181,7 +184,7 @@ async function deployEip2535(workload: any) {
   for (const selector of workloadSelectors) {
     const resolvedFacet = await stack.loupe.read.facetAddress([selector]);
     assert.equal(
-      resolvedFacet.toLowerCase(),
+      normalizeAddress(resolvedFacet),
       workload.address.toLowerCase(),
       `workload selector ${selector} must resolve to the workload facet`,
     );
@@ -221,6 +224,7 @@ async function deployCare(workload: any, scenario: string) {
   ]);
 
   await receipt(await kernel.write.registerDomain([d, ra.address]));
+  await receipt(await ra.write.admitModule([workload.address]));
   await receipt(await ra.write.bind([cap, workload.address]));
 
   return { kernel, ra, domainId: d, capabilityId: cap };
@@ -318,7 +322,7 @@ after(async () => {
 });
 
 describe(
-  "Academic Evaluation v2.1: CARE vs EIP-2535 Diamond with methodological controls",
+  "Core v2 preliminary evaluation: CARE vs EIP-2535 Diamond with methodological controls",
   () => {
     it("E1 - workload ladder isolates absolute and relative runtime overhead", async () => {
       const architectures: Architecture[] = [
@@ -603,6 +607,14 @@ describe(
             syntheticCapability(i + 1),
           );
           const modules = caps.map(() => v1.address);
+          await recordTx({
+            experiment: "routing-cardinality-admission",
+            architecture: "care",
+            scenario: `entries-${scale}`,
+            scale,
+            capabilityCount: scale,
+            hash: await ra.write.admitModule([v1.address]),
+          });
 
           await recordTx({
             experiment: "routing-cardinality-registration",
@@ -612,7 +624,7 @@ describe(
             capabilityCount: scale,
             hash: await ra.write.bindBatch([caps, modules]),
             notes:
-              "CARE registration updates one domain-local capability mapping.",
+              "CARE binding updates domain-local mappings and reference counts; admission measured separately.",
           });
 
           await recordTx({
@@ -725,6 +737,16 @@ describe(
                 d,
                 raDeploy.contract.address,
               ]),
+            });
+
+            await recordTx({
+              experiment: "domain-growth-partition-cost",
+              architecture: "care",
+              scenario: `domains-${domainCount}`,
+              domainCount,
+              capabilityCount: totalCapabilities,
+              operation: "admit-module",
+              hash: await raDeploy.contract.write.admitModule([v1.address]),
             });
 
             const caps: `0x${string}`[] = [];
@@ -857,6 +879,7 @@ describe(
             owner.account.address,
           ]);
           const v1 = await viem.deployContract("GenericWorkloadV1");
+          await receipt(await ra.write.admitModule([v1.address]));
           await receipt(
             await ra.write.bindBatch([caps, caps.map(() => v1.address)]),
           );
@@ -873,6 +896,14 @@ describe(
           });
 
           await recordTx({
+            experiment: "evolution-module-admission",
+            architecture: "care",
+            scenario: `replace-${batchSize}`,
+            batchSize,
+            hash: await ra.write.admitModule([v2.contract.address]),
+          });
+
+          await recordTx({
             experiment: "evolution-reconfiguration",
             architecture: "care",
             scenario: `replace-${batchSize}`,
@@ -882,7 +913,7 @@ describe(
               caps.map(() => v2.contract.address),
             ]),
             notes:
-              "CARE replaces only domain-local capability-to-EM mappings.",
+              "CARE replaces local bindings and reference counts; new module admission measured separately.",
           });
         }
       }
@@ -920,6 +951,7 @@ describe(
         stateAndService: capability("concern.state-service"),
       };
 
+      await receipt(await ra.write.admitModule([module.address]));
       await receipt(
         await ra.write.bindBatch([
           [caps.base, caps.state, caps.service, caps.stateAndService],
