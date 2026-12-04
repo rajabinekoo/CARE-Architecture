@@ -120,3 +120,7 @@ See [security and upgrade protocol](SECURITY_AND_UPGRADE.md). C11 adds an option
 ### G9 — final controlled performance and lifecycle measurements
 
 See [performance and lifecycle protocol](PERFORMANCE_LIFECYCLE.md). Predeclared fresh fixtures measure matched routing scale, batch cardinality, stateful workload stages, complete application setup/upgrade/recovery and bounded migration scaling. The optional integrity policy and migration fixture are reported separately. Receipt-derived medians/ranges and exact integer break-even sensitivity retain all samples and distinguish measured paths from hypothetical workloads. Run on a clean committed source, retain all three raw reports and the analysis; successful execution and evidence audit are required. No historical results are modified.
+
+### G10 — final evidence audit
+
+See [final evidence audit](FINAL_EVIDENCE_AUDIT.md) and [frozen G9 inputs](G9_FROZEN_INPUTS.json). The offline audit of historical reports is distinct from a single-commit reproduction. `python3 scripts/run-g10-audit.py /path/to/tla2tools.jar` requires the original measured source and actual lockfile, captures fresh formal/regression/mutation/evolution/performance evidence, independently checks selected payloads and sensitivity arithmetic, and packages selected evidence with exact source snapshots. A successful manifest is required before finalizing manuscript claims; upstream standalone tests, rendered manuscript review and publication/license/DOI checks remain explicit separate obligations.
