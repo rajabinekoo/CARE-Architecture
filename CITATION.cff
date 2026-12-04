@@ -5,16 +5,24 @@ type: software
 authors:
   - family-names: "Rajabi Nekoo"
     given-names: "Ali"
-version: 1.0.0
-license: MIT
+version: "2.1.0"
 repository-code: "https://github.com/rajabinekoo/CARE-Architecture"
 abstract: >
-  CARE (Capability-Aware Resolution Architecture) is a research
-  architecture for modular and upgradeable smart contract systems.
+  CARE (Capability-Aware Resolution Architecture) is a
+  responsibility-oriented architecture for modular and
+  upgradeable smart contract systems. This release includes
+  the reference implementation, formal models, matched
+  baselines, application case studies, security experiments,
+  lifecycle evaluation, and reproducibility tools.
+  Licensing information is provided in the repository.
 keywords:
   - smart contracts
   - software architecture
   - blockchain
   - modular architecture
+  - upgradeability
+  - domain-scoped resolution
   - Solidity
   - EIP-2535
+  - formal verification
+  - reproducible research
