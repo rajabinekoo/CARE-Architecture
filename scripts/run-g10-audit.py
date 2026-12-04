@@ -47,6 +47,15 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def command_argv(argv):
+    # Some pnpm installations provide a shell launcher without an executable
+    # format recognized by execve. Bash handles that launcher just as a shell
+    # invocation does. Keep arguments positional; never interpolate shell code.
+    if argv[0] == 'pnpm':
+        return ['bash', '-c', 'pnpm "$@"', 'pnpm', *argv[1:]]
+    return argv
+
+
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
@@ -276,6 +285,7 @@ def run():
         need(git('rev-parse', 'HEAD') == head and not git('status', '--porcelain'), 'source commit or cleanliness changed during run')
         need(snapshot_sources() == source, 'tracked source hashes changed during run')
     def stage(name, argv, keys=(), count=None, g9=False):
+        argv = command_argv(argv)
         clean()
         before = {k: set(BASE.glob(PATTERNS[k])) for k in keys}
         log = out / f'{name}.log'
@@ -303,7 +313,7 @@ def run():
         save()
     try:
         save()
-        manifest['toolchain'] = {name: subprocess.check_output(cmd, cwd=ROOT, text=True, stderr=subprocess.STDOUT).strip()
+        manifest['toolchain'] = {name: subprocess.check_output(command_argv(cmd), cwd=ROOT, text=True, stderr=subprocess.STDOUT).strip()
                                  for name, cmd in [('node', ['node','--version']), ('pnpm', ['pnpm','--version']), ('java',['java','-version'])]}
         stage('dependencies', ['pnpm', 'install', '--frozen-lockfile'])
         dependencies = load(ROOT / 'package.json')['devDependencies']
