@@ -13,6 +13,7 @@ Keep the original submitted source, measurements and model-checking output uncha
 | G3 | CARE Solidity v2 | Registration/replacement/deactivation, independent admission and binding, revocation semantics; all supported operations have positive and negative tests; existing valid behavior preserved or explicitly versioned. |
 | G4 | TLA+ and conformance | Model actions mapped to executable calls; checked invariants and finite bounds documented; no unexplained model counterexamples or test mismatches; nested calls and failed operations separately covered. |
 | G5 | Matched baselines | Functional equivalence table and identical relevant features for cost comparisons; exact source and tests recorded. |
+| G5.1 | Baseline validation and fairness | Shared-contract differential traces pass for all three profiles, 12 selected source mutants are detected with unaffected controls passing, and the final experimental fairness protocol is recorded before evaluation. |
 | G6 | Application case studies | Hermeneia-derived stateful workflows and a pinned independent subsystem; business regression oracles pass; provenance and license recorded. |
 | G7 | Architectural evolution evaluation | Predefined scenarios and metrics collected for applicable architectures with reproducible commands. |
 | G8 | Security and migration evaluation | Trust assumptions, positive/negative controls, state preservation, compatible rollback and failed migration recovery assessed; residual limitations reported. |
