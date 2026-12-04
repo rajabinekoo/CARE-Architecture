@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { network } from "hardhat";
 import { changeCosts, delta, writeEvidence, type Snapshot } from "./architectureEvidence.js";
+import { writeSecurityEvidence } from "./securityEvidence.js";
 import { decodeFunctionResult, decodeAbiParameters, encodeAbiParameters, keccak256,
   stringToHex, padHex, toFunctionSelector, type Abi, type Address, type Hash, type Hex } from "viem";
 import { capability, domain, encodeCall, normalizeAddress as addr, requireHex } from "./helpers.js";
@@ -18,6 +19,7 @@ type Contract = { address: Address; abi: Abi };
 type Invocation = { target: Contract; name: string; args: readonly unknown[] };
 const cases = ["H01-collection-and-mint", "H02-settlement-and-upgrade", "H03-payment-rollback", "H04-observation"] as const;
 const architectureRows: Record<string, unknown>[] = [];
+const rollbackRows: Record<string, unknown>[] = [];
 const completed: { profile: Profile; scenario: string; facts: Record<string, unknown> }[] = [];
 const receipts: { profile: Profile; operation: string; gasUsed: string; txHash: Hash }[] = [];
 const digest = (s: string) => keccak256(stringToHex(s));
@@ -352,9 +354,35 @@ describe("G6a: Hermeneia-derived six-role application regressions", async () => 
       assert.equal(addr(await read(invoke(c, "getRuntimeKernel"))), addr(f.entry.address));
       completed.push({ profile, scenario: cases[3], facts: { unauthorizedRejected: true, newDestinationFromBothPaths: true, oldDestinationUnused: true, businessSurvivesOrdinaryOHFailure: true, relinkRequired: false } });
     });
+    it(`${profile}: G8 S11 compatible marketplace rollback preserves committed settlement and replay state`, async () => {
+      const f=await fixture(profile),collection=await f.create();
+      await send((await f.signedMint(collection,1n)).call,seller);await f.fund();
+      const first=await f.signedSale(collection,70n),next=await f.signedSale(collection,71n);
+      const v2=await viem.deployContract("HermeneiaMarketplaceV2",[f.state.address]);const deploy=await deploymentReceipt(v2);
+      await reject(f.local(ds.market,"bind",cs.redeem,v2.address),marketAdmin,/ModuleNotAdmitted/);
+      assert.equal(addr(await read(f.local(ds.market,"moduleOf",cs.redeem))),addr(f.market.address));
+      const admit=await send(f.local(ds.market,"admitModule",v2.address),marketAdmin);
+      const upgrade=await send(f.local(ds.market,"bind",cs.redeem,v2.address),marketAdmin);
+      const snapshot=async()=>({buyerNFT:await f.balance(collection,buyer),sellerNFT:await f.balance(collection,seller),buyerMoney:await f.money(buyer),sellerMoney:await f.money(seller),feeMoney:await f.money(fee),
+        allowance:await read(invoke(f.currency,"allowance",buyer.account.address,f.entry.address)),approved:await read(invoke(collection,"isApprovedForAll",seller.account.address,f.entry.address)),
+        link:addr(await read(invoke(collection,"getRuntimeKernel"))),mintUsed:await f.mintUsed(collection,1n),nonce70:await f.voucherUsed(collection,70n),nonce71:await f.voucherUsed(collection,71n),
+        otherBinding:addr(await read(f.local(ds.mint,"moduleOf",cs.mint))),hub:addr(await read(invoke(f.entry,"observationHub")))});
+      const version=async()=>decodeFunctionResult({abi:v2.abi,functionName:"implementationVersion",data:requireHex(await read(f.route(ds.market,cs.redeem,v2,"implementationVersion")))});
+      assert.equal(await version(),2n);
+      const before=await snapshot(),tx=await send(first.call,buyer),committed=await snapshot();
+      observed(tx,f.hub,"VoucherRedeemed",f.entry.address);assert.equal(committed.buyerNFT,2n);assert.equal(committed.buyerMoney,9000n);assert.equal(committed.nonce70,true);assert.notDeepEqual(committed,before);
+      await reject(f.local(ds.market,"bind",cs.redeem,f.market.address),mintAdmin,/Unauthorized/);
+      const restore=await send(f.local(ds.market,"bind",cs.redeem,f.market.address),marketAdmin);
+      const restored=await snapshot();assert.deepEqual(restored,committed);assert.equal(await version(),1n);assert.equal(addr(await read(f.local(ds.market,"moduleOf",cs.redeem))),addr(f.market.address));
+      await reject(first.call,buyer,/already used/,f.market.abi);
+      const second=await send(next.call,buyer);observed(second,f.hub,"VoucherRedeemed",f.entry.address);
+      const final=await snapshot();assert.equal(final.buyerNFT,4n);assert.equal(final.buyerMoney,8000n);assert.equal(final.nonce71,true);assert.equal(final.mintUsed,true);assert.equal(final.link,committed.link);
+      rollbackRows.push({profile,scenario:"S11-hermeneia",before,committed,afterRollback:restored,final,upgrade:changeCosts([deploy,admit,upgrade]),restore:changeCosts([restore]),businessTransactions:changeCosts([tx,second]),replayRejected:true});
+    });
   }
 
   after(async () => {
+    if(rollbackRows.length===profiles.length)await writeSecurityEvidence("hermeneia-rollback",rollbackRows);
     if (completed.length !== profiles.length * cases.length) return;
     for (const scenario of cases) {
       const rows = completed.filter(row => row.scenario === scenario);

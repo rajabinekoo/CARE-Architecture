@@ -112,3 +112,7 @@ G6b adds an independent pinned Uniswap v2 upstream-core integration; see [Uniswa
 ### G7 — measured architectural evolution
 
 See [architectural evaluation protocol](ARCHITECTURAL_EVALUATION.md). Matched S01/S02/S03/S09 routing changes and S04/S08 application changes record exact net observed configuration deltas and actual transaction/deployment scope. A native S05 policy adapter demonstrates independently replaceable resolution on a live Uniswap pool; this is not a matched-cost comparison with profiles that lack the extension point. Separate synthetic one-role-at-a-time placement controls preserve authorization and workload semantics; the full application studies retain all six roles. Source-import coupling is a distinct, limited metric. S06/S07/S10–S12 security/migration tasks remain G8 work. Execution and evidence review are required before the gate is closed.
+
+### G8 — security and upgrade safety
+
+See [security and upgrade protocol](SECURITY_AND_UPGRADE.md). C11 adds an optional exact-runtime-code approval adapter with separate reviewer, measured overhead, changed-code fault injection and an approved-malicious-code control. S06/S07/S10/S12 use a bounded, separate staged data-owner migration fixture; S11 verifies compatible EM rollback after committed transactions in both G6 case studies for all three matched profiles. No generic migration or security proof is claimed. G8 requires the successful check, complete regression suite and evidence review. Original application owner migration and upstream standalone suites remain separately scoped.
