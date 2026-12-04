@@ -116,3 +116,7 @@ See [architectural evaluation protocol](ARCHITECTURAL_EVALUATION.md). Matched S0
 ### G8 — security and upgrade safety
 
 See [security and upgrade protocol](SECURITY_AND_UPGRADE.md). C11 adds an optional exact-runtime-code approval adapter with separate reviewer, measured overhead, changed-code fault injection and an approved-malicious-code control. S06/S07/S10/S12 use a bounded, separate staged data-owner migration fixture; S11 verifies compatible EM rollback after committed transactions in both G6 case studies for all three matched profiles. No generic migration or security proof is claimed. G8 requires the successful check, complete regression suite and evidence review. Original application owner migration and upstream standalone suites remain separately scoped.
+
+### G9 — final controlled performance and lifecycle measurements
+
+See [performance and lifecycle protocol](PERFORMANCE_LIFECYCLE.md). Predeclared fresh fixtures measure matched routing scale, batch cardinality, stateful workload stages, complete application setup/upgrade/recovery and bounded migration scaling. The optional integrity policy and migration fixture are reported separately. Receipt-derived medians/ranges and exact integer break-even sensitivity retain all samples and distinguish measured paths from hypothetical workloads. Run on a clean committed source, retain all three raw reports and the analysis; successful execution and evidence audit are required. No historical results are modified.

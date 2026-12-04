@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { network } from "hardhat";
 import { changeCosts, delta, writeEvidence, type Snapshot } from "./architectureEvidence.js";
 import { writeSecurityEvidence } from "./securityEvidence.js";
+import { phaseRecorder, receiptRow, writeG9, type G9Row } from "./lifecycleEvidence.js";
 import { decodeFunctionResult, decodeAbiParameters, encodeAbiParameters, keccak256,
   stringToHex, padHex, toFunctionSelector, type Abi, type Address, type Hash, type Hex } from "viem";
 import { capability, domain, encodeCall, normalizeAddress as addr, requireHex } from "./helpers.js";
@@ -379,6 +380,39 @@ describe("G6a: Hermeneia-derived six-role application regressions", async () => 
       const final=await snapshot();assert.equal(final.buyerNFT,4n);assert.equal(final.buyerMoney,8000n);assert.equal(final.nonce71,true);assert.equal(final.mintUsed,true);assert.equal(final.link,committed.link);
       rollbackRows.push({profile,scenario:"S11-hermeneia",before,committed,afterRollback:restored,final,upgrade:changeCosts([deploy,admit,upgrade]),restore:changeCosts([restore]),businessTransactions:changeCosts([tx,second]),replayRejected:true});
     });
+  }
+
+  // G9 is opt-in: ordinary regression counts and historical reports remain intact.
+  const g9Rows: G9Row[] = [];
+  if (process.env.CARE_G9 === "1") {
+    for (let repeat=0;repeat<3;repeat++) for(const profile of [...profiles.slice(repeat),...profiles.slice(0,repeat)]) it(`${profile}: G9 application lifecycle rep${repeat}`,async()=>{
+      const p=phaseRecorder(()=>client.getBlockNumber({cacheTime:0}),async n=>{
+        const block=await client.getBlock({blockNumber:n,includeTransactions:true});
+        assert.equal(block.transactions.length,1,"sequential automining required");
+        const tx=block.transactions[0];assert.ok(typeof tx!=="string");
+        return [receiptRow(await client.waitForTransactionReceipt({hash:tx.hash}),tx.input,n,block.timestamp)];
+      });
+      const {f,c}=await p.phase("setup",async()=>{const f=await fixture(profile),c=await f.create();await send((await f.signedMint(c,1n)).call,seller);await f.fund();return {f,c};});
+      async function sale(label:string,nonce:bigint,expected:bigint){
+        const v=await f.signedSale(c,nonce);
+        const tx=await p.phase(label,()=>send(v.call,buyer));observed(tx,f.hub,"VoucherRedeemed",f.entry.address);
+        assert.equal(await f.balance(c,buyer),expected*2n);assert.equal(await f.money(buyer),10000n-expected*1000n);
+        assert.equal(await f.money(seller),expected*975n);assert.equal(await f.money(fee),expected*25n);assert.equal(await f.voucherUsed(c,nonce),true);
+      }
+      await sale("execute-v1",70n,1n);
+      const v2=await p.phase("deploy-v2",()=>viem.deployContract("HermeneiaMarketplaceV2",[f.state.address]));
+      await p.phase("admit-v2",()=>send(f.local(ds.market,"admitModule",v2.address),marketAdmin));
+      await p.phase("replace",()=>send(f.local(ds.market,"bind",cs.redeem,v2.address),marketAdmin));
+      assert.equal(addr(await read(f.local(ds.market,"moduleOf",cs.redeem))),addr(v2.address));
+      await sale("execute-v2",71n,2n);
+      await p.phase("rollback",()=>send(f.local(ds.market,"bind",cs.redeem,f.market.address),marketAdmin));
+      assert.equal(await f.voucherUsed(c,71n),true);assert.equal(await f.balance(c,buyer),4n);
+      assert.equal(addr(await read(f.local(ds.market,"moduleOf",cs.redeem))),addr(f.market.address));
+      await p.phase("revoke-v2",()=>send(f.local(ds.market,"revokeModule",v2.address),marketAdmin));
+      await sale("execute-restored",72n,3n);
+      g9Rows.push({family:"hermeneia",profile,cell:"lazy-settlement",repeat,phases:p.phases,facts:{checksPassed:true,finalBuyerNFT:"6",finalBuyerMoney:"7000",policy:"250 bps; independent SS/OH"}});
+    });
+    after(async()=>{assert.equal(g9Rows.length,9);await writeG9("hermeneia",g9Rows);});
   }
 
   after(async () => {

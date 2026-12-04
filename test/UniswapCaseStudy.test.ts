@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { network } from "hardhat";
 import { changeCosts, delta, writeEvidence, type Snapshot } from "./architectureEvidence.js";
 import { writeSecurityEvidence } from "./securityEvidence.js";
+import { phaseRecorder, receiptRow, writeG9, type G9Row } from "./lifecycleEvidence.js";
 import { decodeFunctionResult, decodeAbiParameters, encodeAbiParameters, keccak256, stringToHex, padHex, type Abi, type Address, type Hash, type Hex } from "viem";
 import { capability, domain, encodeCall, normalizeAddress as addr, requireHex } from "./helpers.js";
 
@@ -57,7 +58,7 @@ const digest = (s: string) => keccak256(stringToHex(s));
 const quote = (input: bigint, rin: bigint, rout: bigint) => (997n * input * rout) / (1000n * rin + 997n * input);
 
 describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
-  const { viem } = await network.create();
+  const { viem, provider } = await network.create();
   const client = await viem.getPublicClient();
   const [global, poolAdmin, liquidityAdmin, swapAdmin, lp, trader, outsider, ohAdmin] = await viem.getWalletClients();
   type Actor = typeof global;
@@ -292,6 +293,47 @@ describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
     const expected=quote(10_000n,1_100_000n,1_100_000n);await send(f.swap(10_000n,expected),trader);assert.deepEqual(await reserves(p),[1_110_000n,1_100_000n-expected]);await verifyCode(p,pairArtifact.runtime);
     architectureRows.push({profile:"care-v2",scenario:"S05-uniswap-native-policy",scope:"native-extension-not-matched",activation:configDelta,restore:restoreDelta,cost:changeCosts([deploy,pause,install,restore]),unrelatedLiquiditySucceeded:true,swapRestored:true,permissionChanges:0});
   });
+  // G9 is opt-in: ordinary regression counts and historical reports remain intact.
+  const g9Rows: G9Row[] = [];
+  if (process.env.CARE_G9 === "1") {
+    for (let repeat=0;repeat<3;repeat++) for(const profile of [...profiles.slice(repeat),...profiles.slice(0,repeat)]) it(`${profile}: G9 application lifecycle rep${repeat}`,async()=>{
+      const p=phaseRecorder(()=>client.getBlockNumber({cacheTime:0}),async n=>{
+        const block=await client.getBlock({blockNumber:n,includeTransactions:true});
+        assert.equal(block.transactions.length,1,"sequential automining required");
+        const tx=block.transactions[0];assert.ok(typeof tx!=="string");
+        return [receiptRow(await client.waitForTransactionReceipt({hash:tx.hash}),tx.input,n,block.timestamp)];
+      });
+      const {f,pair}=await p.phase("setup",async()=>{const f=await fixture(profile);return {f,pair:await f.seeded()};});
+      async function swap(label:string,module:Contract) {
+        const before=await reserves(pair),out=quote(10000n,...before);
+        const x=await balance(f.token0,trader.account.address),y=await balance(f.token1,trader.account.address);
+        // Match the Pair's TWAP time transition across profiles and repetitions.
+        const pairTime=async()=>{const t=tuple(await read(call(pair,"getReserves")),3)[2];assert.ok(typeof t==="number"||typeof t==="bigint");return BigInt(t);};
+        const last=await pairTime();
+        const next=last+300n;assert.ok(next>(await client.getBlock()).timestamp && next<f.deadline);
+        await provider.request({method:"evm_setNextBlockTimestamp",params:[Number(next)]});
+        const tx=await p.phase(label,()=>send(f.swap(10000n,out,false,module),trader));
+        assert.equal(await pairTime(),next);
+        assert.deepEqual(await reserves(pair),[before[0]+10000n,before[1]-out]);
+        assert.equal(await balance(f.token0,trader.account.address),x-10000n);assert.equal(await balance(f.token1,trader.account.address),y+out);
+        observed(tx,f.hub,ds.swap,cs.swap,trader.account.address,encodeAbiParameters([{type:"uint256"}],[out]),f.entry.address);
+      }
+      await swap("execute-v1",f.swaps);
+      const v2=await p.phase("deploy-v2",()=>viem.deployContract("UniswapSwapModuleV2",[f.state.address]));
+      await p.phase("admit-v2",()=>send(f.local(ds.swap,"admitModule",v2.address),swapAdmin));
+      await p.phase("replace",()=>send(f.local(ds.swap,"bind",cs.swap,v2.address),swapAdmin));
+      assert.equal(addr(await read(f.local(ds.swap,"moduleOf",cs.swap))),addr(v2.address));
+      await swap("execute-v2",v2);
+      const committed=await reserves(pair);
+      await p.phase("rollback",()=>send(f.local(ds.swap,"bind",cs.swap,f.swaps.address),swapAdmin));assert.deepEqual(await reserves(pair),committed);
+      assert.equal(addr(await read(f.local(ds.swap,"moduleOf",cs.swap))),addr(f.swaps.address));
+      await p.phase("revoke-v2",()=>send(f.local(ds.swap,"revokeModule",v2.address),swapAdmin));
+      await swap("execute-restored",f.swaps);await verifyCode(pair,pairArtifact.runtime);
+      g9Rows.push({family:"uniswap",profile,cell:"exact-input-swap",repeat,phases:p.phases,facts:{checksPassed:true,finalReserves:await reserves(pair),upstreamHashes,upstreamPairRuntime:keccak256(pairArtifact.runtime),swapTimeStepSeconds:300}});
+    });
+    after(async()=>{assert.equal(g9Rows.length,9);await writeG9("uniswap",g9Rows);});
+  }
+
   after(async()=>{
     if(rollbackRows.length===profiles.length)await writeSecurityEvidence("uniswap-rollback",rollbackRows);
     if(completed.length!==profiles.length*scenarios.length)return;
