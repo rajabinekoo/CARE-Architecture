@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { network } from "hardhat";
+import { changeCosts, delta, writeEvidence, type Snapshot } from "./architectureEvidence.js";
 import { decodeFunctionResult, decodeAbiParameters, encodeAbiParameters, keccak256,
   stringToHex, padHex, toFunctionSelector, type Abi, type Address, type Hash, type Hex } from "viem";
 import { capability, domain, encodeCall, normalizeAddress as addr, requireHex } from "./helpers.js";
@@ -16,6 +17,7 @@ type Profile = typeof profiles[number];
 type Contract = { address: Address; abi: Abi };
 type Invocation = { target: Contract; name: string; args: readonly unknown[] };
 const cases = ["H01-collection-and-mint", "H02-settlement-and-upgrade", "H03-payment-rollback", "H04-observation"] as const;
+const architectureRows: Record<string, unknown>[] = [];
 const completed: { profile: Profile; scenario: string; facts: Record<string, unknown> }[] = [];
 const receipts: { profile: Profile; operation: string; gasUsed: string; txHash: Hash }[] = [];
 const digest = (s: string) => keccak256(stringToHex(s));
@@ -49,6 +51,14 @@ describe("G6a: Hermeneia-derived six-role application regressions", async () => 
   const cs = { register: capability("hermeneia.register"), create: capability("hermeneia.create"),
     predict: capability("hermeneia.predict"), mint: capability("hermeneia.owner-mint"), redeem: capability("hermeneia.redeem") };
   const invoke = (target: Contract, name: string, ...args: unknown[]): Invocation => ({ target, name, args });
+  async function deploymentReceipt(contract: Contract) {
+    const block = await client.getBlock({ includeTransactions: true });
+    assert.equal(block.transactions.length, 1, "requires sequential automining");
+    const tx = block.transactions[0];
+    const receipt = await client.waitForTransactionReceipt({ hash: typeof tx === "string" ? tx : tx.hash });
+    assert.equal(addr(receipt.contractAddress), addr(contract.address));
+    return receipt;
+  }
   async function send(call: Invocation, actor: Actor): Promise<Receipt> {
     const hash = await actor.sendTransaction({ account: actor.account, chain: actor.chain, to: call.target.address,
       data: encodeCall(call.target.abi, call.name, call.args) });
@@ -238,16 +248,26 @@ describe("G6a: Hermeneia-derived six-role application regressions", async () => 
       await send(invoke(c, "freezeMetadata", "ipfs://settlement-frozen"), seller);
       // A signed voucher issued BEFORE upgrade must remain usable with stable entry address.
       const v2 = await viem.deployContract("HermeneiaMarketplaceV2", [f.state.address]);
+      const v2Deployment=await deploymentReceipt(v2);
       const snapshot = async () => [await f.balance(c, seller), await f.balance(c, buyer), await f.money(buyer), await f.money(seller), await f.money(fee),
         await read(invoke(c, "isApprovedForAll", seller.account.address, f.entry.address)),
         await read(invoke(f.currency, "allowance", buyer.account.address, f.entry.address)),
         await f.mintUsed(c, 1n), await f.voucherUsed(c, 1n), await f.voucherUsed(c, 2n),
         await read(f.local(ds.factory, "moduleOf", cs.create)), await read(f.local(ds.mint, "moduleOf", cs.mint))];
       const before = await snapshot();
+      const config = async (): Promise<Snapshot> => ({ binding:addr(await read(f.local(ds.market,"moduleOf",cs.redeem))),
+        oldCount:String(await read(f.local(ds.market,"bindingCount",f.market.address))), newCount:String(await read(f.local(ds.market,"bindingCount",v2.address))),
+        oldAdmission:await read(f.local(ds.market,"isAdmitted",f.market.address))===true, newAdmission:await read(f.local(ds.market,"isAdmitted",v2.address))===true,
+        factoryRegister:addr(await read(f.local(ds.factory,"moduleOf",cs.register))), factoryCreate:addr(await read(f.local(ds.factory,"moduleOf",cs.create))),
+        factoryPredict:addr(await read(f.local(ds.factory,"moduleOf",cs.predict))), mint:addr(await read(f.local(ds.mint,"moduleOf",cs.mint))),
+        hub:addr(await read(invoke(f.entry,"observationHub"))), serviceLink:addr(await read(invoke(c,"getRuntimeKernel")))});
+      const configBefore=await config();
       await reject(f.local(ds.market, "admitModule", v2.address), mintAdmin, /Unauthorized/);
-      record(profile, "market-admission-v2", await send(f.local(ds.market, "admitModule", v2.address), marketAdmin));
-      record(profile, "market-binding-v2", await send(f.local(ds.market, "bind", cs.redeem, v2.address), marketAdmin));
+      const admission=await send(f.local(ds.market,"admitModule",v2.address),marketAdmin); record(profile,"market-admission-v2",admission);
+      const binding=await send(f.local(ds.market,"bind",cs.redeem,v2.address),marketAdmin); record(profile,"market-binding-v2",binding);
+      const configDelta=delta(configBefore,await config(),{binding:addr(v2.address),oldCount:"0",newCount:"1",newAdmission:true});
       assert.deepEqual(await snapshot(), before);
+      architectureRows.push({profile,scenario:"S04-marketplace-em",delta:configDelta,cost:changeCosts([v2Deployment,admission,binding]),preservedPostconditions:before.length,preexistingPermissionChanges:0});
       const marker = await read(f.route(ds.market, cs.redeem, v2, "implementationVersion"));
       assert.equal(decodeFunctionResult({ abi: v2.abi, functionName: "implementationVersion", data: requireHex(marker) }), 2n);
       await reject(first.call, buyer, /already used/, f.market.abi);
@@ -301,8 +321,14 @@ describe("G6a: Hermeneia-derived six-role application regressions", async () => 
       await reject(invoke(f.hub, "recordEvent", digest("TransferSingle"), "0x"), outsider, /UnauthorizedEmitter/);
       await reject(invoke(f.hub, "setForceFailure", true), global, /UnauthorizedEmitter/);
       const next = await viem.deployContract("HermeneiaObservationHub", [f.state.address, ohAdmin.account.address]);
+      const deployment=await deploymentReceipt(next);
+      const config=async():Promise<Snapshot>=>({hub:addr(await read(invoke(f.entry,"observationHub"))),collectionLink:addr(await read(invoke(c,"getRuntimeKernel"))),
+        market:addr(await read(f.local(ds.market,"moduleOf",cs.redeem))),mint:addr(await read(f.local(ds.mint,"moduleOf",cs.mint))),
+        factory:addr(await read(f.local(ds.factory,"moduleOf",cs.create))),collectionVersion:String(await read(invoke(f.state,"collectionVersion",c.address)))});
+      const before=await config();
       await reject(invoke(f.entry, "setObservationHub", next.address), marketAdmin, /Unauthorized/);
-      record(profile, "replace-observation-destination", await send(invoke(f.entry, "setObservationHub", next.address), global));
+      const switched=await send(invoke(f.entry,"setObservationHub",next.address),global);record(profile,"replace-observation-destination",switched);
+      architectureRows.push({profile,scenario:"S08-hermeneia-oh",delta:delta(before,await config(),{hub:addr(next.address)}),cost:changeCosts([deployment,switched]),preexistingPermissionChanges:0});
       const mint = await send((await f.signedMint(c, 31n)).call, seller);
       observed(mint, next, "CollectionOwnerMinted", f.entry.address); observed(mint, next, "TransferSingle", c.address); noHubLogs(mint, f.hub);
       const approval = await send(invoke(c, "setApprovalForAll", f.entry.address, true), seller);
@@ -348,6 +374,8 @@ describe("G6a: Hermeneia-derived six-role application regressions", async () => 
     await writeFile(`${out}/regression.json`, JSON.stringify({ status: "application-regression-not-final-benchmark", upstreamCommit: "5ccc86316bbb5cb053eb30378890692c1795398d",
       gitCommit: git(["rev-parse", "HEAD"]), gitStatus: git(["status", "--porcelain"]), node: process.version,
       completed, receipts, sha256 }, null, 2) + "\n");
+    assert.equal(architectureRows.length,6);
+    await writeEvidence("hermeneia-evolution",architectureRows);
     console.log(`[G6a] ${completed.length} matched application scenario checks; evidence: ${out}/regression.json`);
   });
 });

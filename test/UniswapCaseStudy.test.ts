@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { network } from "hardhat";
+import { changeCosts, delta, writeEvidence, type Snapshot } from "./architectureEvidence.js";
 import { decodeFunctionResult, decodeAbiParameters, encodeAbiParameters, keccak256, stringToHex, padHex, type Abi, type Address, type Hash, type Hex } from "viem";
 import { capability, domain, encodeCall, normalizeAddress as addr, requireHex } from "./helpers.js";
 
@@ -46,6 +47,7 @@ function tuple(value: unknown, length: number): unknown[] { assert.ok(Array.isAr
 const ds = { pools: domain("uniswap.pools"), liquidity: domain("uniswap.liquidity"), swap: domain("uniswap.swap") };
 const cs = { register: capability("uniswap.register"), add: capability("uniswap.add"), remove: capability("uniswap.remove"), swap: capability("uniswap.swap") };
 const scenarios = ["U01-pool-and-liquidity", "U02-swap-upgrade", "U03-rollback", "U04-observation-and-direct-core"];
+const architectureRows: Record<string, unknown>[] = [];
 const completed: { profile: Profile; scenario: string; facts: Record<string, unknown> }[] = [];
 const receipts: { profile: Profile; operation: string; txHash: Hash; gasUsed: string }[] = [];
 const digest = (s: string) => keccak256(stringToHex(s));
@@ -59,6 +61,14 @@ describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
   type Actor = typeof global;
   type Receipt = Awaited<ReturnType<typeof client.waitForTransactionReceipt>>;
   const call = (target: Contract, name: string, ...args: unknown[]): Call => ({target, name, args});
+  async function deploymentReceipt(contract: Contract) {
+    const block = await client.getBlock({ includeTransactions: true });
+    assert.equal(block.transactions.length, 1, "requires sequential automining");
+    const tx = block.transactions[0];
+    const receipt = await client.waitForTransactionReceipt({ hash: typeof tx === "string" ? tx : tx.hash });
+    assert.equal(addr(receipt.contractAddress), addr(contract.address));
+    return receipt;
+  }
   async function send(c: Call, actor: Actor): Promise<Receipt> {
     const hash = await actor.sendTransaction({ account: actor.account, chain: actor.chain, to: c.target.address, data: encodeCall(c.target.abi,c.name,c.args) });
     const r = await client.waitForTransactionReceipt({ hash }); assert.equal(r.status, "success"); return r;
@@ -167,15 +177,22 @@ describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
       };
       const out1=await run(false,f.swaps);
       const v2=await viem.deployContract("UniswapSwapModuleV2",[f.state.address]);
+      const v2Deployment=await deploymentReceipt(v2);
       // Same input and unchanged reserves: compare simulated old/new execution before further trades.
       const probe=f.swap(10_000n,0n,false,f.swaps);
       const expectedProbe=requireHex(await read(probe,trader));
       const before={r:await reserves(p),lp:await balance(p,lp.account.address),a0:await allowance(f.token0,trader.account.address,f.entry.address),a1:await allowance(f.token1,trader.account.address,f.entry.address),count:await read(call(f.state,"poolCount"))};
+      const config=async():Promise<Snapshot>=>({binding:addr(await read(f.local(ds.swap,"moduleOf",cs.swap))),oldCount:String(await read(f.local(ds.swap,"bindingCount",f.swaps.address))),newCount:String(await read(f.local(ds.swap,"bindingCount",v2.address))),
+        oldAdmission:await read(f.local(ds.swap,"isAdmitted",f.swaps.address))===true,newAdmission:await read(f.local(ds.swap,"isAdmitted",v2.address))===true,
+        add:addr(await read(f.local(ds.liquidity,"moduleOf",cs.add))),remove:addr(await read(f.local(ds.liquidity,"moduleOf",cs.remove))),pool:addr(await read(f.local(ds.pools,"moduleOf",cs.register))),hub:addr(await read(call(f.entry,"observationHub")))});
+      const configBefore=await config();
       await reject(f.local(ds.swap,"admitModule",v2.address),poolAdmin,/Unauthorized/);
-      record(profile,"swap-admission",await send(f.local(ds.swap,"admitModule",v2.address),swapAdmin));
-      record(profile,"swap-replacement",await send(f.local(ds.swap,"bind",cs.swap,v2.address),swapAdmin));
+      const admission=await send(f.local(ds.swap,"admitModule",v2.address),swapAdmin);record(profile,"swap-admission",admission);
+      const binding=await send(f.local(ds.swap,"bind",cs.swap,v2.address),swapAdmin);record(profile,"swap-replacement",binding);
+      const configDelta=delta(configBefore,await config(),{binding:addr(v2.address),oldCount:"0",newCount:"1",newAdmission:true});
       assert.deepEqual({r:await reserves(p),lp:await balance(p,lp.account.address),a0:await allowance(f.token0,trader.account.address,f.entry.address),a1:await allowance(f.token1,trader.account.address,f.entry.address),count:await read(call(f.state,"poolCount"))},before);
       assert.equal(requireHex(await read(f.swap(10_000n,0n,false,v2),trader)),expectedProbe);
+      architectureRows.push({profile,scenario:"S04-uniswap-em",delta:configDelta,cost:changeCosts([v2Deployment,admission,binding]),preservedPostconditions:Object.keys(before).length,preexistingPermissionChanges:0});
       assert.equal(addr(await read(f.local(ds.liquidity,"moduleOf",cs.add))),addr(f.liquidity.address));
       assert.equal(addr(await read(f.local(ds.pools,"moduleOf",cs.register))),addr(f.pools.address));
       const out2=await run(true,v2);await verifyCode(p,pairArtifact.runtime);
@@ -200,9 +217,14 @@ describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
     it(`${profile}: U04 independent OH and direct upstream swap boundary`,async()=>{
       const f=await fixture(profile);const p=await f.seeded();
       await reject(call(f.hub,"record",ds.swap,cs.swap,trader.account.address,digest("spoof")),outsider,/UnauthorizedEmitter/);
-      const next=await viem.deployContract("ObservationHub",[ohAdmin.account.address]);await send(call(next,"setEmitter",f.entry.address,true),ohAdmin);
+      const next=await viem.deployContract("ObservationHub",[ohAdmin.account.address]);const deployment=await deploymentReceipt(next);
+      const grant=await send(call(next,"setEmitter",f.entry.address,true),ohAdmin);
+      const config=async():Promise<Snapshot>=>({hub:addr(await read(call(f.entry,"observationHub"))),pool:addr(await read(f.local(ds.pools,"moduleOf",cs.register))),add:addr(await read(f.local(ds.liquidity,"moduleOf",cs.add))),remove:addr(await read(f.local(ds.liquidity,"moduleOf",cs.remove))),swap:addr(await read(f.local(ds.swap,"moduleOf",cs.swap))),poolCount:String(await read(call(f.state,"poolCount"))),pair:addr(await read(call(f.state,"poolOf",f.token0.address,f.token1.address)))});
+      const before=await config();
       await reject(call(f.entry,"setObservationHub",next.address),swapAdmin,/Unauthorized/);
-      await send(call(f.entry,"setObservationHub",next.address),global);
+      const switched=await send(call(f.entry,"setObservationHub",next.address),global);
+      assert.equal(await read(call(next,"allowedEmitters",f.entry.address)),true);
+      architectureRows.push({profile,scenario:"S08-uniswap-oh",delta:delta(before,await config(),{hub:addr(next.address)}),cost:changeCosts([deployment,grant,switched]),preexistingPermissionChanges:0,newPermissionGrants:1});
       const first=quote(10_000n,1_000_000n,1_000_000n);const routed=await send(f.swap(10_000n,first),trader);
       observed(routed,next,ds.swap,cs.swap,trader.account.address,encodeAbiParameters([{type:"uint256"}],[first]),f.entry.address);
       assert.ok(routed.logs.every(l=>addr(l.address)!==addr(f.hub.address)));
@@ -222,6 +244,31 @@ describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
       completed.push({profile,scenario:scenarios[3],facts:{replacement:true,ordinaryFailureNonFatal:true,directCoreNativeEventsOnly:true,directSwapOutput:out.toString(),reserves:(await reserves(p)).map(String)}});
     });
   }
+  it("care-v2: G7 S05 policy replacement on a live upstream pool",async()=>{
+    const f=await fixture("care-v2"),p=await f.seeded();
+    const old=f.ras.get(ds.swap);assert.ok(old);
+    const snapshot=async():Promise<Snapshot>=>({authority:addr(await read(call(f.entry,"authorityOf",ds.swap))),
+      poolAuthority:addr(await read(call(f.entry,"authorityOf",ds.pools))),liquidityAuthority:addr(await read(call(f.entry,"authorityOf",ds.liquidity))),
+      swapBinding:addr(await read(call(old,"moduleOf",cs.swap))),poolBinding:addr(await read(f.local(ds.pools,"moduleOf",cs.register))),addBinding:addr(await read(f.local(ds.liquidity,"moduleOf",cs.add))),removeBinding:addr(await read(f.local(ds.liquidity,"moduleOf",cs.remove))),
+      pair:addr(await read(call(f.state,"poolOf",f.token0.address,f.token1.address))),poolCount:String(await read(call(f.state,"poolCount"))),
+      reserve0:String((await reserves(p))[0]),reserve1:String((await reserves(p))[1]),lpShares:String(await balance(p,lp.account.address)),
+      traderAllowance0:String(await allowance(f.token0,trader.account.address,f.entry.address)),traderAllowance1:String(await allowance(f.token1,trader.account.address,f.entry.address)),hub:addr(await read(call(f.entry,"observationHub")))});
+    const before=await snapshot();const policy=await viem.deployContract("G7ResolutionPolicy",[old.address,swapAdmin.account.address]);const deploy=await deploymentReceipt(policy);
+    await reject(call(policy,"setPaused",cs.swap,true),poolAdmin,/Unauthorized/);
+    await reject(call(f.entry,"registerDomain",ds.swap,policy.address),swapAdmin,/Unauthorized/);
+    const pause=await send(call(policy,"setPaused",cs.swap,true),swapAdmin);assert.equal(await read(call(policy,"paused",cs.swap)),true);
+    const install=await send(call(f.entry,"registerDomain",ds.swap,policy.address),global);
+    const configDelta=delta(before,await snapshot(),{authority:addr(policy.address)});
+    await reject(f.swap(10_000n,0n),trader,/CapabilityPaused/,policy.abi);assert.deepEqual(await snapshot(),configDelta.after);
+    // Unrelated liquidity remains executable through the live pool during the routed swap pause.
+    const [x,y]=await reserves(p);assert.deepEqual([x,y],[1_000_000n,1_000_000n]);
+    await send(f.add(100_000n,100_000n,100_000n),lp);assert.deepEqual(await reserves(p),[1_100_000n,1_100_000n]);
+    const during=await snapshot();const restore=await send(call(f.entry,"registerDomain",ds.swap,old.address),global);
+    const restoreDelta=delta(during,await snapshot(),{authority:addr(old.address)});
+    assert.equal(await read(call(policy,"paused",cs.swap)),true); // inactive policy retains its own state
+    const expected=quote(10_000n,1_100_000n,1_100_000n);await send(f.swap(10_000n,expected),trader);assert.deepEqual(await reserves(p),[1_110_000n,1_100_000n-expected]);await verifyCode(p,pairArtifact.runtime);
+    architectureRows.push({profile:"care-v2",scenario:"S05-uniswap-native-policy",scope:"native-extension-not-matched",activation:configDelta,restore:restoreDelta,cost:changeCosts([deploy,pause,install,restore]),unrelatedLiquiditySucceeded:true,swapRestored:true,permissionChanges:0});
+  });
   after(async()=>{
     if(completed.length!==profiles.length*scenarios.length)return;
     for(const scenario of scenarios){const rows=completed.filter(r=>r.scenario===scenario);assert.equal(rows.length,3);assert.equal(new Set(rows.map(r=>r.profile)).size,3);assert.deepEqual(rows[1].facts,rows[0].facts);assert.deepEqual(rows[2].facts,rows[0].facts);}
@@ -231,6 +278,8 @@ describe("G6b: Uniswap v2 upstream-core six-role regressions", async () => {
     const git=(args:string[])=>{try{return execFileSync("git",args,{encoding:"utf8"}).trim();}catch{return null;}};
     const root="results/revision-v2/case-studies";await mkdir(root,{recursive:true});const out=await mkdtemp(`${root}/uniswap-`);
     await writeFile(`${out}/regression.json`,JSON.stringify({status:"application-regression-not-final-benchmark",upstream:{package:upstream,version:packageMeta.version,license:packageMeta.license,compiler:factoryArtifact.compiler,sha256:upstreamHashes,factoryRuntimeHash:keccak256(factoryArtifact.runtime),pairRuntimeHash:keccak256(pairArtifact.runtime)},gitCommit:git(["rev-parse","HEAD"]),gitStatus:git(["status","--porcelain"]),node:process.version,completed,receipts,sha256},null,2)+"\n");
+    assert.equal(architectureRows.length,7);
+    await writeEvidence("uniswap-evolution",{rows:architectureRows,upstreamHashes});
     console.log(`[G6b] ${completed.length} matched application scenario checks; evidence: ${out}/regression.json`);
   });
 });
